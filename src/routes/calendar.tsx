@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/calendar")({
   head: () => ({
@@ -228,15 +229,56 @@ function Calendar() {
   const [trade, setTrade] = useState("All Trades");
   const [selectedSlot, setSelectedSlot] = useState<string | null>("1");
 
+  // Fetch data from API
+  const {
+    data: calendarData,
+    loading: calendarLoading,
+    error: calendarError,
+  } = useApi<any>("/calendar");
+
+  // Fallback to default data if API data not available
+  const calendarList = calendarData?.data || technicians;
+
   const selectedSlotData = selectedSlot
-    ? technicians
-        .flatMap((t) => t.slots.map((s) => ({ ...s, tech: t.name, image: t.image })))
-        .find((s) => s.id.toString() === selectedSlot)
+    ? calendarList
+        .flatMap((t: any) => t.slots.map((s: any) => ({ ...s, tech: t.name, image: t.image })))
+        .find((s: any) => s.id.toString() === selectedSlot)
     : null;
 
   return (
     <>
       <PageHeader section="Navigation" title="Calendar & Scheduling" />
+      {calendarError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading calendar: {calendarError}
+        </div>
+      )}
+      {calendarLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading calendar...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", width: "100%", gap: "1rem" }}>
         {/* Header Bar */}
         <div

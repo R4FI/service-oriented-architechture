@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { Download, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Segmented, Stat } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/budget")({
   head: () => ({
@@ -76,11 +77,49 @@ const $ = (n: number) => "$" + n.toLocaleString();
 
 function Budget() {
   const [f, setF] = useState("All");
-  const list = contracts.filter((c) => f === "All" || c.type === f);
+
+  // Fetch data from API
+  const { data: budgetData, loading: budgetLoading, error: budgetError } = useApi<any>("/budget");
+
+  // Fallback to default data if API data not available
+  const contractsList = budgetData?.data || contracts;
+
+  const list = contractsList.filter((c: any) => f === "All" || c.type === f);
 
   return (
     <>
       <PageHeader title="Budget & Cost" />
+      {budgetError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading budget data: {budgetError}
+        </div>
+      )}
+      {budgetLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading budget data...
+        </div>
+      )}
       <div
         style={{
           display: "flex",

@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Phone, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Panel, Pill, Segmented, Stat, type Tone } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/team")({
   head: () => ({
@@ -99,11 +100,49 @@ const crew: {
 function Team() {
   const [f, setF] = useState("All Crew");
   const [sel, setSel] = useState(crew[0]!.n);
-  const list = crew.filter((c) => f === "All Crew" || c.trade === f);
-  const p = crew.find((c) => c.n === sel)!;
+
+  // Fetch data from API
+  const { data: teamData, loading: teamLoading, error: teamError } = useApi<any>("/team");
+
+  // Fallback to default data if API data not available
+  const teamList = teamData?.data || crew;
+
+  const list = teamList.filter((c: any) => f === "All Crew" || c.trade === f);
+  const p = teamList.find((c: any) => c.n === sel)!;
   return (
     <>
       <PageHeader section="Resources" title="Team" />
+      {teamError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading team: {teamError}
+        </div>
+      )}
+      {teamLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading team...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", padding: "1.25rem" }}>
         <div
           style={{

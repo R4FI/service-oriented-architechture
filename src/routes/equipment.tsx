@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Fuel, Gauge, Plus, QrCode, Truck } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Segmented, Stat, type Tone } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/equipment")({
   head: () => ({
@@ -93,11 +94,53 @@ const vans: {
 function Equipment() {
   const [f, setF] = useState("All");
   const [sel, setSel] = useState("04");
-  const list = vans.filter((v) => f === "All" || v.status === f);
-  const v = vans.find((x) => x.no === sel)!;
+
+  // Fetch data from API
+  const {
+    data: equipmentData,
+    loading: equipmentLoading,
+    error: equipmentError,
+  } = useApi<any>("/equipment");
+
+  // Fallback to default data if API data not available
+  const equipmentList = equipmentData?.data || vans;
+
+  const list = equipmentList.filter((v: any) => f === "All" || v.status === f);
+  const v = equipmentList.find((x: any) => x.no === sel)!;
   return (
     <>
       <PageHeader section="Resources" title="Equipment" />
+      {equipmentError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading equipment: {equipmentError}
+        </div>
+      )}
+      {equipmentLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading equipment...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", padding: "1.25rem" }}>
         <div
           style={{

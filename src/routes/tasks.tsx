@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Check, Clock, MapPin, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Panel, Pill, Segmented, Stat, type Tone } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/tasks")({
   head: () => ({
@@ -102,17 +103,54 @@ function Tasks() {
   const [sel, setSel] = useState(jobs[0]!.id);
   const [q, setQ] = useState("");
 
-  const list = jobs.filter(
-    (j) =>
+  // Fetch data from API
+  const { data: tasksData, loading: tasksLoading, error: tasksError } = useApi<any>("/tasks");
+
+  // Fallback to default data if API data not available
+  const tasksList = tasksData?.data || jobs;
+
+  const list = tasksList.filter(
+    (j: any) =>
       (tab === "All Tasks" || j.status === tab) &&
       (trade === "All Trades" || j.trade === trade) &&
       (j.title + j.id).toLowerCase().includes(q.toLowerCase()),
   );
-  const job = jobs.find((j) => j.id === sel)!;
+  const job = tasksList.find((j: any) => j.id === sel)!;
 
   return (
     <>
       <PageHeader title="Tasks & Dispatch" />
+      {tasksError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading tasks: {tasksError}
+        </div>
+      )}
+      {tasksLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading tasks...
+        </div>
+      )}
       <div
         style={{
           display: "flex",

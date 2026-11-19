@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/site-reports")({
   head: () => ({
@@ -163,7 +164,17 @@ function SiteReports() {
   const [view, setView] = useState("All Reports");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const selectedReport = reports.find((r) => r.id === selected) || reports[0]!;
+  // Fetch data from API
+  const {
+    data: reportsData,
+    loading: reportsLoading,
+    error: reportsError,
+  } = useApi<any>("/site-reports");
+
+  // Fallback to default data if API data not available
+  const reportsList = reportsData?.data || reports;
+
+  const selectedReport = reportsList.find((r: any) => r.id === selected) || reportsList[0]!;
 
   const getStatusColor = (tone: string) => {
     const colors: Record<string, string> = {
@@ -177,6 +188,37 @@ function SiteReports() {
   return (
     <>
       <PageHeader section="Workspace" title="Site Reports & Field Daily Logs" />
+      {reportsError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading site reports: {reportsError}
+        </div>
+      )}
+      {reportsLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading site reports...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", padding: "1.5rem" }}>
         {/* Header */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>

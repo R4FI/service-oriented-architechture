@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   Line,
@@ -11,6 +12,7 @@ import {
 import { Clock } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat, Avatar, type Tone } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,7 +32,7 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const projects = [
+const defaultProjects = [
   {
     name: "Skyline Tower",
     id: "PRJ-SK-401",
@@ -60,7 +62,7 @@ const projects = [
   },
 ];
 
-const upcomingTasks = [
+const defaultUpcomingTasks = [
   {
     id: "BK-8842",
     title: "Emergency Main Water Line Rupture & Boiler Leak",
@@ -90,14 +92,14 @@ const upcomingTasks = [
   },
 ];
 
-const teamMembers = [
+const defaultTeamMembers = [
   { name: "Marcus Sterling", role: "Master Plumber", hours: 5.2, status: "en-route" as const },
   { name: "Sarah Jenkins", role: "HVAC Technician", hours: 3.5, status: "on-site" as const },
   { name: "Carlos Mendez", role: "Lead Electrician", hours: 4.8, status: "on-site" as const },
   { name: "Alex Torres", role: "General Supervisor", hours: 8.0, status: "office" as const },
 ];
 
-const chartData = [
+const defaultChartData = [
   { day: "Mon", revenue: 42, cost: 24 },
   { day: "Tue", revenue: 55, cost: 28 },
   { day: "Wed", revenue: 48, cost: 22 },
@@ -108,15 +110,65 @@ const chartData = [
 ];
 
 function Dashboard() {
+  // Fetch data from API
+  const {
+    data: dashboardData,
+    loading: dashboardLoading,
+    error: dashboardError,
+  } = useApi<any>("/dashboard");
+
+  // Fallback to default data if API data not available
+  const projects = dashboardData?.data || defaultProjects;
+  const upcomingTasks = defaultUpcomingTasks;
+  const teamMembers = defaultTeamMembers;
+  const chartData = defaultChartData;
+
   const totalActive = projects.length;
-  const onTrackProjects = projects.filter((p) => p.status === "on-track").length;
-  const atRiskProjects = projects.filter((p) => p.status === "at-risk").length;
-  const totalBudget = projects.reduce((sum, p) => sum + parseInt(p.budget.replace(/\D/g, "")), 0);
-  const totalSpent = projects.reduce((sum, p) => sum + parseInt(p.spent.replace(/\D/g, "")), 0);
+  const onTrackProjects = projects.filter((p: any) => p.status === "on-track").length;
+  const atRiskProjects = projects.filter((p: any) => p.status === "at-risk").length;
+  const totalBudget = projects.reduce(
+    (sum: number, p: any) => sum + parseInt(p.budget.replace(/\D/g, "")),
+    0,
+  );
+  const totalSpent = projects.reduce(
+    (sum: number, p: any) => sum + parseInt(p.spent.replace(/\D/g, "")),
+    0,
+  );
 
   return (
     <>
       <PageHeader title="Dashboard" />
+      {dashboardError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading dashboard data: {dashboardError}
+        </div>
+      )}
+      {dashboardLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading dashboard data...
+        </div>
+      )}
       <div
         style={{
           display: "flex",

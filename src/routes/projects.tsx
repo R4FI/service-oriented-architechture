@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Eye, Phone } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/projects")({
   head: () => ({
@@ -120,11 +121,53 @@ function Projects() {
   const [filter, setFilter] = useState("All Facilities (24)");
   const [trade, setTrade] = useState("All");
 
-  const p = projects.find((x) => x.id === selected) || projects[0]!;
+  // Fetch data from API
+  const {
+    data: projectsData,
+    loading: projectsLoading,
+    error: projectsError,
+  } = useApi<any>("/projects");
+
+  // Fallback to default data if API data not available
+  const projectsList = projectsData?.data || projects;
+
+  // Find selected project for the dossier panel
+  const selectedProject = projectsList.find((proj: any) => proj.id === selected) || projectsList[0];
 
   return (
     <>
       <PageHeader section="Workspace" title="Projects & Client Facilities" />
+      {projectsError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading projects: {projectsError}
+        </div>
+      )}
+      {projectsLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading projects...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", padding: "1.25rem" }}>
         {/* Header */}
         <div
@@ -355,7 +398,7 @@ function Projects() {
             </div>
 
             {/* Project Cards */}
-            {projects.map((project) => (
+            {projectsList.map((project: any) => (
               <button
                 key={project.id}
                 onClick={() => setSelected(project.id)}
@@ -547,10 +590,10 @@ function Projects() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
-                  <span style={{ fontSize: "2rem" }}>{p.icon}</span>
+                  <span style={{ fontSize: "2rem" }}>{selectedProject.icon}</span>
                   <div>
-                    <h2 style={{ fontWeight: 700, fontSize: "1rem" }}>{p.name}</h2>
-                    <Pill tone="info">{p.status}</Pill>
+                    <h2 style={{ fontWeight: 700, fontSize: "1rem" }}>{selectedProject.name}</h2>
+                    <Pill tone="info">{selectedProject.status}</Pill>
                   </div>
                 </div>
               </div>
@@ -576,7 +619,7 @@ function Projects() {
                   >
                     Client
                   </p>
-                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>{p.client}</p>
+                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>{selectedProject.client}</p>
                 </div>
                 <div>
                   <p
@@ -588,7 +631,9 @@ function Projects() {
                   >
                     Location
                   </p>
-                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>{p.location}</p>
+                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>
+                    {selectedProject.location}
+                  </p>
                 </div>
               </div>
 

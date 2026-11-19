@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/material")({
   head: () => ({
@@ -118,6 +119,16 @@ function Material() {
   const [category, setCategory] = useState("All Categories");
   const [sortBy, setSortBy] = useState("Most Critical");
 
+  // Fetch data from API
+  const {
+    data: materialData,
+    loading: materialLoading,
+    error: materialError,
+  } = useApi<any>("/material");
+
+  // Fallback to default data if API data not available
+  const materialList = materialData?.data || inventoryItems;
+
   const statusColors = {
     success: {
       bg: `hsl(var(--success) / 0.1)`,
@@ -139,6 +150,37 @@ function Material() {
   return (
     <>
       <PageHeader section="Resources" title="Material & Inventory" />
+      {materialError && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            backgroundColor: "hsl(var(--danger) / 0.1)",
+            border: "1px solid hsl(var(--danger))",
+            borderRadius: "0.5rem",
+            color: "hsl(var(--danger))",
+            fontSize: "0.875rem",
+          }}
+        >
+          ⚠️ Error loading material data: {materialError}
+        </div>
+      )}
+      {materialLoading && (
+        <div
+          style={{
+            padding: "1rem",
+            marginLeft: "1.25rem",
+            marginRight: "1.25rem",
+            marginTop: "1rem",
+            textAlign: "center",
+            color: "hsl(var(--muted-foreground))",
+          }}
+        >
+          Loading material data...
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", padding: "1.5rem" }}>
         {/* Header Section */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
