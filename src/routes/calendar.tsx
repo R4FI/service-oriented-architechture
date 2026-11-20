@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { Modal } from "@/components/app/Modal";
 import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/calendar")({
@@ -228,6 +229,18 @@ function Calendar() {
   const [view, setView] = useState("Week");
   const [trade, setTrade] = useState("All Trades");
   const [selectedSlot, setSelectedSlot] = useState<string | null>("1");
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleFormData, setScheduleFormData] = useState({
+    technicianId: "",
+    startTime: "",
+    endTime: "",
+    type: "",
+  });
+  const [scheduleLoading, setScheduleLoading] = useState(false);
+  const [scheduleMessage, setScheduleMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Fetch data from API
   const {
@@ -237,7 +250,69 @@ function Calendar() {
   } = useApi<any>("/calendar");
 
   // Fallback to default data if API data not available
-  const calendarList = calendarData?.data || technicians;
+  const calendarList = calendarData?.data || [];
+
+  const handleScheduleAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setScheduleLoading(true);
+    setScheduleMessage(null);
+
+    try {
+      const payload = {
+        technicianId: scheduleFormData.technicianId,
+        startTime: new Date(scheduleFormData.startTime).toISOString(),
+        endTime: new Date(scheduleFormData.endTime).toISOString(),
+        type: scheduleFormData.type,
+      };
+
+      const response = await fetch("http://localhost/api/v1/calendar/schedule", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`);
+      }
+
+      setScheduleMessage({
+        type: "success",
+        text: "Appointment scheduled successfully",
+      });
+
+      // Reset form
+      setScheduleFormData({
+        technicianId: "",
+        startTime: "",
+        endTime: "",
+        type: "",
+      });
+
+      // Close modal after 1.5 seconds
+      setTimeout(() => {
+        setShowScheduleModal(false);
+        setScheduleMessage(null);
+      }, 1500);
+    } catch (error) {
+      setScheduleMessage({
+        type: "error",
+        text: error instanceof Error ? error.message : "Failed to schedule appointment",
+      });
+    } finally {
+      setScheduleLoading(false);
+    }
+  };
+
+  const handleFormChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target;
+    setScheduleFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
 
   const selectedSlotData = selectedSlot
     ? calendarList
@@ -340,6 +415,7 @@ function Calendar() {
                 Auto-Optimize Routes
               </button>
               <button
+                onClick={() => setShowScheduleModal(true)}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -678,162 +754,179 @@ function Calendar() {
               </div>
 
               {/* Technician Rows */}
-              {technicians.map((tech) => (
-                <div
-                  key={tech.id}
-                  style={{
-                    display: "flex",
-                    borderBottom: `1px solid hsl(var(--border))`,
-                    minHeight: "96px",
-                  }}
-                >
-                  {/* Tech Info */}
+              {calendarList && calendarList.length > 0 ? (
+                calendarList.map((tech: any) => (
                   <div
+                    key={tech.id}
                     style={{
-                      width: "280px",
-                      padding: "1rem",
-                      backgroundColor: `hsl(var(--card))`,
-                      borderRight: `1px solid hsl(var(--border))`,
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      flexShrink: 0,
+                      borderBottom: `1px solid hsl(var(--border))`,
+                      minHeight: "96px",
                     }}
                   >
+                    {/* Tech Info */}
                     <div
-                      style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}
+                      style={{
+                        width: "280px",
+                        padding: "1rem",
+                        backgroundColor: `hsl(var(--card))`,
+                        borderRight: `1px solid hsl(var(--border))`,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexShrink: 0,
+                      }}
                     >
                       <div
                         style={{
-                          width: "2.5rem",
-                          height: "2.5rem",
-                          borderRadius: "50%",
-                          backgroundColor: `hsl(var(--primary))`,
-                          color: `hsl(var(--primary-foreground))`,
                           display: "flex",
                           alignItems: "center",
-                          justifyContent: "center",
-                          fontWeight: 700,
-                          fontSize: "0.75rem",
+                          gap: "0.75rem",
+                          minWidth: 0,
                         }}
                       >
-                        {tech.image}
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <p
+                        <div
                           style={{
-                            fontWeight: 600,
-                            fontSize: "0.875rem",
-                            color: `hsl(var(--foreground))`,
-                          }}
-                        >
-                          {tech.name}
-                        </p>
-                        <p
-                          style={{
-                            fontSize: "0.75rem",
-                            color: `hsl(var(--brand))`,
-                            fontWeight: 500,
-                          }}
-                        >
-                          {tech.role}
-                        </p>
-                        <p
-                          style={{
-                            fontSize: "0.7rem",
-                            color: `hsl(var(--muted-foreground))`,
-                            fontFamily: "monospace",
-                          }}
-                        >
-                          {tech.van}
-                        </p>
-                      </div>
-                    </div>
-                    <Pill tone="success">{tech.status}</Pill>
-                  </div>
-
-                  {/* Timeline Slots */}
-                  <div
-                    style={{
-                      flex: 1,
-                      position: "relative",
-                      display: "flex",
-                      alignItems: "stretch",
-                      padding: "0.5rem",
-                      backgroundColor: "transparent",
-                    }}
-                  >
-                    {tech.slots.map((slot) => {
-                      const colors = slotTypeColors[slot.type] || slotTypeColors.commercial;
-                      const slotPercent = slot.type === "open" ? 36 : 25;
-                      return (
-                        <button
-                          key={slot.id}
-                          onClick={() => setSelectedSlot(slot.id.toString())}
-                          style={{
-                            position: "absolute",
-                            top: "0.5rem",
-                            bottom: "0.5rem",
-                            backgroundColor: colors.bg,
-                            border: `1px solid ${colors.border}`,
-                            borderRadius: "calc(var(--radius) * 1.2)",
-                            padding: "0.5rem",
-                            cursor: "pointer",
+                            width: "2.5rem",
+                            height: "2.5rem",
+                            borderRadius: "50%",
+                            backgroundColor: `hsl(var(--primary))`,
+                            color: `hsl(var(--primary-foreground))`,
                             display: "flex",
-                            flexDirection: "column",
-                            justifyContent: "space-between",
-                            overflow: "hidden",
-                            transition: "all 0.15s ease",
-                            width: `${slotPercent}%`,
-                            left: `${(slot.id % 3) * slotPercent + 5}%`,
-                            minWidth: "120px",
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.1)";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.boxShadow = "none";
+                            alignItems: "center",
+                            justifyContent: "center",
+                            fontWeight: 700,
+                            fontSize: "0.75rem",
                           }}
                         >
-                          <div
+                          {tech.image}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <p
                             style={{
-                              fontSize: "0.7rem",
-                              fontWeight: 700,
-                              color: colors.text,
-                              textTransform: "uppercase",
+                              fontWeight: 600,
+                              fontSize: "0.875rem",
+                              color: `hsl(var(--foreground))`,
                             }}
                           >
-                            {slot.type === "bark"
-                              ? "Bark SLA"
-                              : slot.type === "travel"
-                                ? "Travel"
-                                : "Commercial"}
-                          </div>
-                          <div
+                            {tech.name}
+                          </p>
+                          <p
                             style={{
                               fontSize: "0.75rem",
-                              fontWeight: 600,
-                              color: `hsl(var(--foreground))`,
-                              lineHeight: "1.2",
+                              color: `hsl(var(--brand))`,
+                              fontWeight: 500,
                             }}
                           >
-                            {slot.title}
-                          </div>
-                          <div
+                            {tech.role}
+                          </p>
+                          <p
                             style={{
                               fontSize: "0.7rem",
                               color: `hsl(var(--muted-foreground))`,
                               fontFamily: "monospace",
                             }}
                           >
-                            {slot.start} - {slot.end}
-                          </div>
-                        </button>
-                      );
-                    })}
+                            {tech.van}
+                          </p>
+                        </div>
+                      </div>
+                      <Pill tone="success">{tech.status}</Pill>
+                    </div>
+
+                    {/* Timeline Slots */}
+                    <div
+                      style={{
+                        flex: 1,
+                        position: "relative",
+                        display: "flex",
+                        alignItems: "stretch",
+                        padding: "0.5rem",
+                        backgroundColor: "transparent",
+                      }}
+                    >
+                      {tech.slots.map((slot) => {
+                        const colors = slotTypeColors[slot.type] || slotTypeColors.commercial;
+                        const slotPercent = slot.type === "open" ? 36 : 25;
+                        return (
+                          <button
+                            key={slot.id}
+                            onClick={() => setSelectedSlot(slot.id.toString())}
+                            style={{
+                              position: "absolute",
+                              top: "0.5rem",
+                              bottom: "0.5rem",
+                              backgroundColor: colors.bg,
+                              border: `1px solid ${colors.border}`,
+                              borderRadius: "calc(var(--radius) * 1.2)",
+                              padding: "0.5rem",
+                              cursor: "pointer",
+                              display: "flex",
+                              flexDirection: "column",
+                              justifyContent: "space-between",
+                              overflow: "hidden",
+                              transition: "all 0.15s ease",
+                              width: `${slotPercent}%`,
+                              left: `${(slot.id % 3) * slotPercent + 5}%`,
+                              minWidth: "120px",
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.boxShadow = "0 2px 8px rgba(0,0,0,0.1)";
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.boxShadow = "none";
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: "0.7rem",
+                                fontWeight: 700,
+                                color: colors.text,
+                                textTransform: "uppercase",
+                              }}
+                            >
+                              {slot.type === "bark"
+                                ? "Bark SLA"
+                                : slot.type === "travel"
+                                  ? "Travel"
+                                  : "Commercial"}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: "0.75rem",
+                                fontWeight: 600,
+                                color: `hsl(var(--foreground))`,
+                                lineHeight: "1.2",
+                              }}
+                            >
+                              {slot.title}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: "0.7rem",
+                                color: `hsl(var(--muted-foreground))`,
+                                fontFamily: "monospace",
+                              }}
+                            >
+                              {slot.start} - {slot.end}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+                ))
+              ) : (
+                <div
+                  style={{
+                    padding: "2rem",
+                    textAlign: "center",
+                    color: `hsl(var(--muted-foreground))`,
+                  }}
+                >
+                  No data found
                 </div>
-              ))}
+              )}
             </div>
           </Panel>
 
@@ -1244,6 +1337,217 @@ function Calendar() {
           </div>
         </div>
       </div>
+
+      {/* Schedule Appointment Modal */}
+      <Modal
+        isOpen={showScheduleModal}
+        onClose={() => {
+          setShowScheduleModal(false);
+          setScheduleMessage(null);
+        }}
+        title="Schedule Appointment"
+      >
+        <form
+          onSubmit={handleScheduleAppointment}
+          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+        >
+          {/* Success/Error Message */}
+          {scheduleMessage && (
+            <div
+              style={{
+                padding: "0.75rem",
+                borderRadius: "0.375rem",
+                backgroundColor:
+                  scheduleMessage.type === "success"
+                    ? "hsl(var(--success) / 0.1)"
+                    : "hsl(var(--danger) / 0.1)",
+                color:
+                  scheduleMessage.type === "success" ? "hsl(var(--success))" : "hsl(var(--danger))",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+              }}
+            >
+              {scheduleMessage.text}
+            </div>
+          )}
+
+          {/* Technician ID Input */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Technician ID
+            </label>
+            <input
+              type="text"
+              name="technicianId"
+              value={scheduleFormData.technicianId}
+              onChange={handleFormChange}
+              placeholder="e.g., marcus, carlos, sarah"
+              required
+              style={{
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "1px solid hsl(var(--border))",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Start Time Input */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Start Time
+            </label>
+            <input
+              type="datetime-local"
+              name="startTime"
+              value={scheduleFormData.startTime}
+              onChange={handleFormChange}
+              required
+              style={{
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "1px solid hsl(var(--border))",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* End Time Input */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              End Time
+            </label>
+            <input
+              type="datetime-local"
+              name="endTime"
+              value={scheduleFormData.endTime}
+              onChange={handleFormChange}
+              required
+              style={{
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "1px solid hsl(var(--border))",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Type Input */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Type
+            </label>
+            <input
+              type="text"
+              name="type"
+              value={scheduleFormData.type}
+              onChange={handleFormChange}
+              placeholder="e.g., dispatch, appointment"
+              required
+              style={{
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "1px solid hsl(var(--border))",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Action Buttons */}
+          <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.5rem" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowScheduleModal(false);
+                setScheduleMessage(null);
+              }}
+              disabled={scheduleLoading}
+              style={{
+                flex: 1,
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "1px solid hsl(var(--border))",
+                backgroundColor: "hsl(var(--muted))",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                cursor: scheduleLoading ? "not-allowed" : "pointer",
+                transition: "opacity 0.15s ease",
+                opacity: scheduleLoading ? 0.5 : 1,
+              }}
+              onMouseEnter={(e) => {
+                if (!scheduleLoading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.8";
+              }}
+              onMouseLeave={(e) => {
+                if (!scheduleLoading) (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={scheduleLoading}
+              style={{
+                flex: 1,
+                padding: "0.625rem",
+                borderRadius: "0.375rem",
+                border: "none",
+                backgroundColor: "hsl(var(--primary))",
+                color: "hsl(var(--primary-foreground))",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                cursor: scheduleLoading ? "not-allowed" : "pointer",
+                transition: "opacity 0.15s ease",
+                opacity: scheduleLoading ? 0.5 : 1,
+              }}
+              onMouseEnter={(e) => {
+                if (!scheduleLoading) (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
+              }}
+              onMouseLeave={(e) => {
+                if (!scheduleLoading) (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+              }}
+            >
+              {scheduleLoading ? "Scheduling..." : "Schedule"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { Download, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Segmented, Stat } from "@/components/app/ui";
 import { useApi } from "@/hooks/useApi";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/budget")({
   head: () => ({
@@ -75,16 +76,100 @@ const flow = [
 
 const $ = (n: number) => "$" + n.toLocaleString();
 
+// Approval items with unique identifiers
+const approvalItems = [
+  {
+    title: "CO #04 Skyline",
+    amount: "+$4,850.00",
+    desc: "480V Arc Flash Disconnect",
+    itemId: "CO-04-SKY",
+    itemType: "CHANGE_ORDER",
+  },
+  {
+    title: "EXP #8842 Marcus",
+    amount: "$320.00",
+    desc: "Hydrojet nozzle rig",
+    itemId: "EXP-8842-MRC",
+    itemType: "EXPENSE",
+  },
+];
+
 function Budget() {
   const [f, setF] = useState("All");
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approvingType, setApprovingType] = useState<string | null>(null);
 
   // Fetch data from API
   const { data: budgetData, loading: budgetLoading, error: budgetError } = useApi<any>("/budget");
 
   // Fallback to default data if API data not available
-  const contractsList = budgetData?.data || contracts;
+  const contractsList = budgetData?.data || [];
 
   const list = contractsList.filter((c: any) => f === "All" || c.type === f);
+
+  const handleApprove = async (itemId: string, itemType: string) => {
+    setApprovingId(itemId);
+    setApprovingType(itemType);
+
+    try {
+      const response = await fetch("http://localhost/api/v1/budget/approval", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify({
+          itemId,
+          itemType,
+          approved: true,
+        }),
+      });
+
+      if (response.ok) {
+        toast.success(`Approved ${itemId} successfully`);
+      } else {
+        toast.error("Failed to approve item");
+      }
+    } catch (error) {
+      toast.error("Error approving item");
+      console.error("Approval error:", error);
+    } finally {
+      setApprovingId(null);
+      setApprovingType(null);
+    }
+  };
+
+  const handleReject = async (itemId: string, itemType: string) => {
+    setApprovingId(itemId);
+    setApprovingType(itemType);
+
+    try {
+      const response = await fetch("http://localhost/api/v1/budget/approval", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify({
+          itemId,
+          itemType,
+          approved: false,
+        }),
+      });
+
+      if (response.ok) {
+        toast.success(`Rejected ${itemId} successfully`);
+      } else {
+        toast.error("Failed to reject item");
+      }
+    } catch (error) {
+      toast.error("Error rejecting item");
+      console.error("Rejection error:", error);
+    } finally {
+      setApprovingId(null);
+      setApprovingType(null);
+    }
+  };
 
   return (
     <>
@@ -408,12 +493,9 @@ function Budget() {
             {/* Approvals Queue */}
             <Panel title="Approvals Queue" action={<Pill tone="warning">2 Pending</Pill>}>
               <div style={{ display: "flex", flexDirection: "column" }}>
-                {[
-                  ["CO #04 Skyline", "+$4,850.00", "480V Arc Flash Disconnect"],
-                  ["EXP #8842 Marcus", "$320.00", "Hydrojet nozzle rig"],
-                ].map(([title, amount, desc], idx) => (
+                {approvalItems.map(({ title, amount, desc, itemId, itemType }, idx) => (
                   <div
-                    key={title}
+                    key={itemId}
                     style={{
                       padding: "1rem",
                       borderBottom: idx === 0 ? "1px solid hsl(var(--border))" : "none",
@@ -451,29 +533,43 @@ function Budget() {
                       }}
                     >
                       <button
+                        onClick={() => handleApprove(itemId, itemType)}
+                        disabled={approvingId !== null}
                         style={{
                           flex: 1,
                           borderRadius: "0.5rem",
-                          backgroundColor: "hsl(var(--primary))",
+                          backgroundColor:
+                            approvingId === itemId && approvingType === itemType
+                              ? "hsl(var(--primary) / 0.8)"
+                              : "hsl(var(--primary))",
                           color: "hsl(var(--primary-foreground))",
                           paddingTop: "0.375rem",
                           paddingBottom: "0.375rem",
                           fontSize: "0.875rem",
                           fontWeight: 500,
                           border: "none",
-                          cursor: "pointer",
+                          cursor: approvingId !== null ? "not-allowed" : "pointer",
                           transition: "all 0.15s ease",
+                          opacity: approvingId !== null ? 0.7 : 1,
                         }}
                         onMouseEnter={(e) => {
-                          (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
+                          if (approvingId === null) {
+                            (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
+                          }
                         }}
                         onMouseLeave={(e) => {
-                          (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+                          if (approvingId === null) {
+                            (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+                          }
                         }}
                       >
-                        Approve
+                        {approvingId === itemId && approvingType === itemType
+                          ? "Approving..."
+                          : "Approve"}
                       </button>
                       <button
+                        onClick={() => handleReject(itemId, itemType)}
+                        disabled={approvingId !== null}
                         style={{
                           borderRadius: "0.5rem",
                           border: "1px solid hsl(var(--border))",
@@ -485,19 +581,26 @@ function Budget() {
                           paddingBottom: "0.375rem",
                           fontSize: "0.875rem",
                           fontWeight: 500,
-                          cursor: "pointer",
+                          cursor: approvingId !== null ? "not-allowed" : "pointer",
                           transition: "all 0.15s ease",
+                          opacity: approvingId !== null ? 0.7 : 1,
                         }}
                         onMouseEnter={(e) => {
-                          (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                            "hsl(var(--accent))";
+                          if (approvingId === null) {
+                            (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                              "hsl(var(--accent))";
+                          }
                         }}
                         onMouseLeave={(e) => {
-                          (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                            "hsl(var(--background))";
+                          if (approvingId === null) {
+                            (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                              "hsl(var(--background))";
+                          }
                         }}
                       >
-                        Reject
+                        {approvingId === itemId && approvingType === itemType
+                          ? "Rejecting..."
+                          : "Reject"}
                       </button>
                     </div>
                   </div>

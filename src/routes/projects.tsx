@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Eye, Phone } from "lucide-react";
+import { Eye, Phone, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { useApi } from "@/hooks/useApi";
+import { Modal } from "@/components/app/Modal";
 
 export const Route = createFileRoute("/projects")({
   head: () => ({
@@ -117,9 +118,19 @@ const projects = [
 ];
 
 function Projects() {
-  const [selected, setSelected] = useState("skyline");
+  const [selected, setSelected] = useState<string>("");
   const [filter, setFilter] = useState("All Facilities (24)");
   const [trade, setTrade] = useState("All");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    location: "",
+    startDate: "",
+    endDate: "",
+    manager: "",
+    budget: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch data from API
   const {
@@ -129,10 +140,60 @@ function Projects() {
   } = useApi<any>("/projects");
 
   // Fallback to default data if API data not available
-  const projectsList = projectsData?.data || projects;
+  const projectsList = projectsData?.data || [];
+
+  // Set initial selected project when data loads
+  useEffect(() => {
+    if (projectsList.length > 0 && !selected) {
+      setSelected(projectsList[0].id);
+    }
+  }, [projectsList, selected]);
+
+  const handleAddProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("http://localhost/api/v1/projects", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify({
+          ...formData,
+          budget: Number(formData.budget),
+          startDate: new Date(formData.startDate),
+          endDate: new Date(formData.endDate),
+        }),
+      });
+
+      if (response.ok) {
+        setShowAddModal(false);
+        setFormData({
+          name: "",
+          location: "",
+          startDate: "",
+          endDate: "",
+          manager: "",
+          budget: "",
+        });
+        window.location.reload();
+      } else {
+        const error = await response.json();
+        alert(`Error: ${error.message || "Failed to add project"}`);
+      }
+    } catch (error) {
+      alert(`Error: ${error instanceof Error ? error.message : "Failed to add project"}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Find selected project for the dossier panel
-  const selectedProject = projectsList.find((proj: any) => proj.id === selected) || projectsList[0];
+  const selectedProject =
+    projectsList && projectsList.length > 0
+      ? projectsList.find((proj: any) => proj.id === selected) || projectsList[0]
+      : null;
 
   return (
     <>
@@ -189,9 +250,40 @@ function Projects() {
             Workspace /{" "}
             <span style={{ color: `hsl(var(--brand))` }}>Projects & Client Facilities</span>
           </p>
-          <h1 style={{ fontSize: "2rem", fontWeight: 700, letterSpacing: "-0.02em" }}>
-            Projects & Client Facilities
-          </h1>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "1rem",
+            }}
+          >
+            <h1 style={{ fontSize: "2rem", fontWeight: 700, letterSpacing: "-0.02em", margin: 0 }}>
+              Projects & Client Facilities
+            </h1>
+            <button
+              onClick={() => setShowAddModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.375rem",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                borderRadius: "0.5rem",
+                padding: "0.5rem 1rem",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                cursor: "pointer",
+                transition: "opacity 0.15s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              Add Project
+            </button>
+          </div>
           <p
             style={{
               fontSize: "0.875rem",
@@ -579,233 +671,467 @@ function Projects() {
 
           {/* Right: Dossier Panel */}
           <Panel style={{ height: "fit-content" }}>
-            <div style={{ padding: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
-              {/* Header */}
+            {selectedProject ? (
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  justifyContent: "space-between",
-                  gap: "0.75rem",
-                }}
+                style={{ padding: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
-                  <span style={{ fontSize: "2rem" }}>{selectedProject.icon}</span>
-                  <div>
-                    <h2 style={{ fontWeight: 700, fontSize: "1rem" }}>{selectedProject.name}</h2>
-                    <Pill tone="info">{selectedProject.status}</Pill>
-                  </div>
-                </div>
-              </div>
-
-              {/* Quick Facts */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "0.5rem",
-                  backgroundColor: `hsl(var(--muted) / 0.6)`,
-                  padding: "0.75rem",
-                  borderRadius: "calc(var(--radius) * 1.2)",
-                }}
-              >
-                <div>
-                  <p
-                    style={{
-                      fontSize: "0.75rem",
-                      textTransform: "uppercase",
-                      color: `hsl(var(--muted-foreground))`,
-                    }}
-                  >
-                    Client
-                  </p>
-                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>{selectedProject.client}</p>
-                </div>
-                <div>
-                  <p
-                    style={{
-                      fontSize: "0.75rem",
-                      textTransform: "uppercase",
-                      color: `hsl(var(--muted-foreground))`,
-                    }}
-                  >
-                    Location
-                  </p>
-                  <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>
-                    {selectedProject.location}
-                  </p>
-                </div>
-              </div>
-
-              {/* Work Orders */}
-              <div>
-                <p
-                  style={{
-                    fontSize: "0.75rem",
-                    textTransform: "uppercase",
-                    fontWeight: 600,
-                    color: `hsl(var(--muted-foreground))`,
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  Active Work Orders
-                </p>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                  {[
-                    {
-                      title: "WO-8842: Chiller Tower Loop Flush",
-                      amount: "$14,500",
-                      status: "Active",
-                    },
-                    {
-                      title: "WO-8901: Emergency Zone 4 Valve",
-                      amount: "$3,200",
-                      status: "Staged",
-                    },
-                    { title: "WO-8740: Annual Backflow Cert", amount: "$1,850", status: "Queued" },
-                  ].map((wo) => (
-                    <div
-                      key={wo.title}
-                      style={{
-                        padding: "0.5rem 0.75rem",
-                        borderRadius: "calc(var(--radius) * 1.2)",
-                        border: `1px solid hsl(var(--border))`,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        fontSize: "0.75rem",
-                      }}
-                    >
-                      <span style={{ fontWeight: 500 }}>{wo.title}</span>
-                      <span style={{ fontWeight: 600, color: `hsl(var(--brand))` }}>
-                        {wo.amount}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Staged Materials */}
-              <div>
-                <p
-                  style={{
-                    fontSize: "0.75rem",
-                    textTransform: "uppercase",
-                    fontWeight: 600,
-                    color: `hsl(var(--muted-foreground))`,
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  Staged Parts in Crib
-                </p>
+                {/* Header */}
                 <div
                   style={{
-                    backgroundColor: `hsl(var(--muted) / 0.4)`,
-                    borderRadius: "calc(var(--radius) * 1.2)",
+                    display: "flex",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                  }}
+                >
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}
+                  >
+                    <span style={{ fontSize: "2rem" }}>{selectedProject.icon}</span>
+                    <div>
+                      <h2 style={{ fontWeight: 700, fontSize: "1rem" }}>{selectedProject.name}</h2>
+                      <Pill tone="info">{selectedProject.status}</Pill>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Facts */}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "0.5rem",
+                    backgroundColor: `hsl(var(--muted) / 0.6)`,
                     padding: "0.75rem",
+                    borderRadius: "calc(var(--radius) * 1.2)",
+                  }}
+                >
+                  <div>
+                    <p
+                      style={{
+                        fontSize: "0.75rem",
+                        textTransform: "uppercase",
+                        color: `hsl(var(--muted-foreground))`,
+                      }}
+                    >
+                      Client
+                    </p>
+                    <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>
+                      {selectedProject.client}
+                    </p>
+                  </div>
+                  <div>
+                    <p
+                      style={{
+                        fontSize: "0.75rem",
+                        textTransform: "uppercase",
+                        color: `hsl(var(--muted-foreground))`,
+                      }}
+                    >
+                      Location
+                    </p>
+                    <p style={{ fontWeight: 600, fontSize: "0.875rem" }}>
+                      {selectedProject.location}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Work Orders */}
+                <div>
+                  <p
+                    style={{
+                      fontSize: "0.75rem",
+                      textTransform: "uppercase",
+                      fontWeight: 600,
+                      color: `hsl(var(--muted-foreground))`,
+                      marginBottom: "0.5rem",
+                    }}
+                  >
+                    Active Work Orders
+                  </p>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    {[
+                      {
+                        title: "WO-8842: Chiller Tower Loop Flush",
+                        amount: "$14,500",
+                        status: "Active",
+                      },
+                      {
+                        title: "WO-8901: Emergency Zone 4 Valve",
+                        amount: "$3,200",
+                        status: "Staged",
+                      },
+                      {
+                        title: "WO-8740: Annual Backflow Cert",
+                        amount: "$1,850",
+                        status: "Queued",
+                      },
+                    ].map((wo) => (
+                      <div
+                        key={wo.title}
+                        style={{
+                          padding: "0.5rem 0.75rem",
+                          borderRadius: "calc(var(--radius) * 1.2)",
+                          border: `1px solid hsl(var(--border))`,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          fontSize: "0.75rem",
+                        }}
+                      >
+                        <span style={{ fontWeight: 500 }}>{wo.title}</span>
+                        <span style={{ fontWeight: 600, color: `hsl(var(--brand))` }}>
+                          {wo.amount}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Staged Materials */}
+                <div>
+                  <p
+                    style={{
+                      fontSize: "0.75rem",
+                      textTransform: "uppercase",
+                      fontWeight: 600,
+                      color: `hsl(var(--muted-foreground))`,
+                      marginBottom: "0.5rem",
+                    }}
+                  >
+                    Staged Parts in Crib
+                  </p>
+                  <div
+                    style={{
+                      backgroundColor: `hsl(var(--muted) / 0.4)`,
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      padding: "0.75rem",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.5rem",
+                      fontSize: "0.75rem",
+                    }}
+                  >
+                    {[
+                      '4x 3" Flanged Gate Valves',
+                      "2x Honeywell Pro Commercial Controllers",
+                      "1x Rothenberger Pipe Press Kit",
+                    ].map((item) => (
+                      <div key={item} style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span>{item}</span>
+                        <span style={{ color: `hsl(var(--muted-foreground))` }}>On Hand</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div
+                  style={{
                     display: "flex",
                     flexDirection: "column",
                     gap: "0.5rem",
-                    fontSize: "0.75rem",
+                    paddingTop: "0.5rem",
                   }}
                 >
-                  {[
-                    '4x 3" Flanged Gate Valves',
-                    "2x Honeywell Pro Commercial Controllers",
-                    "1x Rothenberger Pipe Press Kit",
-                  ].map((item) => (
-                    <div key={item} style={{ display: "flex", justifyContent: "space-between" }}>
-                      <span>{item}</span>
-                      <span style={{ color: `hsl(var(--muted-foreground))` }}>On Hand</span>
-                    </div>
-                  ))}
+                  <button
+                    style={{
+                      width: "100%",
+                      backgroundColor: `hsl(var(--brand))`,
+                      color: `hsl(var(--primary-foreground))`,
+                      padding: "0.5rem",
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      border: "none",
+                      fontWeight: 600,
+                      fontSize: "0.875rem",
+                      cursor: "pointer",
+                      transition: "opacity 0.15s ease",
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+                    onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+                  >
+                    + Create Work Order
+                  </button>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+                    <button
+                      style={{
+                        backgroundColor: `hsl(var(--muted))`,
+                        color: `hsl(var(--foreground))`,
+                        padding: "0.5rem",
+                        borderRadius: "calc(var(--radius) * 1.2)",
+                        border: "none",
+                        fontWeight: 500,
+                        fontSize: "0.75rem",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "0.25rem",
+                        transition: "background-color 0.15s ease",
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.backgroundColor = `hsl(var(--muted) / 0.8)`)
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.backgroundColor = `hsl(var(--muted))`)
+                      }
+                    >
+                      <Eye style={{ width: "0.875rem", height: "0.875rem" }} /> Blueprint
+                    </button>
+                    <button
+                      style={{
+                        backgroundColor: `hsl(var(--muted))`,
+                        color: `hsl(var(--foreground))`,
+                        padding: "0.5rem",
+                        borderRadius: "calc(var(--radius) * 1.2)",
+                        border: "none",
+                        fontWeight: 500,
+                        fontSize: "0.75rem",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "0.25rem",
+                        transition: "background-color 0.15s ease",
+                      }}
+                      onMouseEnter={(e) =>
+                        (e.currentTarget.style.backgroundColor = `hsl(var(--muted) / 0.8)`)
+                      }
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.backgroundColor = `hsl(var(--muted))`)
+                      }
+                    >
+                      <Phone style={{ width: "0.875rem", height: "0.875rem" }} /> Contact Lead
+                    </button>
+                  </div>
                 </div>
               </div>
-
-              {/* Actions */}
+            ) : (
               <div
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.5rem",
-                  paddingTop: "0.5rem",
+                  padding: "2rem",
+                  textAlign: "center",
+                  color: `hsl(var(--muted-foreground))`,
                 }}
               >
-                <button
-                  style={{
-                    width: "100%",
-                    backgroundColor: `hsl(var(--brand))`,
-                    color: `hsl(var(--primary-foreground))`,
-                    padding: "0.5rem",
-                    borderRadius: "calc(var(--radius) * 1.2)",
-                    border: "none",
-                    fontWeight: 600,
-                    fontSize: "0.875rem",
-                    cursor: "pointer",
-                    transition: "opacity 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
-                  onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
-                >
-                  + Create Work Order
-                </button>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
-                  <button
-                    style={{
-                      backgroundColor: `hsl(var(--muted))`,
-                      color: `hsl(var(--foreground))`,
-                      padding: "0.5rem",
-                      borderRadius: "calc(var(--radius) * 1.2)",
-                      border: "none",
-                      fontWeight: 500,
-                      fontSize: "0.75rem",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "0.25rem",
-                      transition: "background-color 0.15s ease",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.backgroundColor = `hsl(var(--muted) / 0.8)`)
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.backgroundColor = `hsl(var(--muted))`)
-                    }
-                  >
-                    <Eye style={{ width: "0.875rem", height: "0.875rem" }} /> Blueprint
-                  </button>
-                  <button
-                    style={{
-                      backgroundColor: `hsl(var(--muted))`,
-                      color: `hsl(var(--foreground))`,
-                      padding: "0.5rem",
-                      borderRadius: "calc(var(--radius) * 1.2)",
-                      border: "none",
-                      fontWeight: 500,
-                      fontSize: "0.75rem",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: "0.25rem",
-                      transition: "background-color 0.15s ease",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.backgroundColor = `hsl(var(--muted) / 0.8)`)
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.backgroundColor = `hsl(var(--muted))`)
-                    }
-                  >
-                    <Phone style={{ width: "0.875rem", height: "0.875rem" }} /> Contact Lead
-                  </button>
-                </div>
+                No data found
               </div>
-            </div>
+            )}
           </Panel>
         </div>
       </div>
+
+      {/* Add Project Modal */}
+      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add New Project">
+        <form
+          onSubmit={handleAddProject}
+          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+        >
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Project Name
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              placeholder="e.g., Skyline Tower"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Location
+            </label>
+            <input
+              type="text"
+              value={formData.location}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              placeholder="e.g., Downtown"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={formData.startDate}
+                onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+                required
+              />
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                End Date
+              </label>
+              <input
+                type="date"
+                value={formData.endDate}
+                onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Project Manager
+            </label>
+            <input
+              type="text"
+              value={formData.manager}
+              onChange={(e) => setFormData({ ...formData, manager: e.target.value })}
+              placeholder="e.g., John Doe"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Budget ($)
+            </label>
+            <input
+              type="number"
+              value={formData.budget}
+              onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
+              placeholder="e.g., 100000"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div style={{ display: "flex", gap: "0.75rem", marginTop: "1rem" }}>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{
+                flex: 1,
+                padding: "0.5rem",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                borderRadius: "0.375rem",
+                fontWeight: 500,
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+                opacity: isSubmitting ? 0.6 : 1,
+              }}
+            >
+              {isSubmitting ? "Adding..." : "Add Project"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              style={{
+                flex: 1,
+                padding: "0.5rem",
+                backgroundColor: "hsl(var(--muted))",
+                color: "hsl(var(--foreground))",
+                border: "none",
+                borderRadius: "0.375rem",
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }

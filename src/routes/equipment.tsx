@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fuel, Gauge, Plus, QrCode, Truck } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
@@ -93,7 +93,7 @@ const vans: {
 
 function Equipment() {
   const [f, setF] = useState("All");
-  const [sel, setSel] = useState("04");
+  const [sel, setSel] = useState<string>("");
 
   // Fetch data from API
   const {
@@ -103,10 +103,17 @@ function Equipment() {
   } = useApi<any>("/equipment");
 
   // Fallback to default data if API data not available
-  const equipmentList = equipmentData?.data || vans;
+  const equipmentList = equipmentData?.data || [];
+
+  // Set initial selected equipment when data loads
+  useEffect(() => {
+    if (equipmentList.length > 0 && !sel) {
+      setSel(equipmentList[0].no);
+    }
+  }, [equipmentList, sel]);
 
   const list = equipmentList.filter((v: any) => f === "All" || v.status === f);
-  const v = equipmentList.find((x: any) => x.no === sel)!;
+  const v = equipmentList.find((x: any) => x.no === sel);
   return (
     <>
       <PageHeader section="Resources" title="Equipment" />
@@ -328,99 +335,121 @@ function Equipment() {
               </button>
             ))}
           </div>
-          <Panel style={{ height: "fit-content" }}>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.75rem",
-                padding: "1rem",
-                fontSize: "0.875rem",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <Truck style={{ width: "1rem", height: "1rem" }} />
-                <span style={{ fontWeight: 600 }}>Van #{v.no} Dossier</span>
-              </div>
-              <p style={{ color: `hsl(var(--muted-foreground))` }}>
-                {v.name} · Tech: {v.driver}
-              </p>
+          {v ? (
+            <Panel style={{ height: "fit-content" }}>
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "0.5rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.75rem",
+                  padding: "1rem",
+                  fontSize: "0.875rem",
                 }}
               >
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <Truck style={{ width: "1rem", height: "1rem" }} />
+                  <span style={{ fontWeight: 600 }}>Van #{v.no} Dossier</span>
+                </div>
+                <p style={{ color: `hsl(var(--muted-foreground))` }}>
+                  {v.name} · Tech: {v.driver}
+                </p>
                 <div
                   style={{
-                    borderRadius: "calc(var(--radius) * 1.2)",
-                    border: `1px solid hsl(var(--border))`,
-                    padding: "0.75rem",
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "0.5rem",
                   }}
                 >
-                  <Gauge
-                    style={{ width: "1rem", height: "1rem", color: `hsl(var(--muted-foreground))` }}
-                  />
-                  <p style={{ marginTop: "0.25rem", fontWeight: 600 }}>38 mph</p>
-                  <p style={{ fontSize: "0.75rem", color: `hsl(var(--muted-foreground))` }}>
-                    Current speed
-                  </p>
+                  <div
+                    style={{
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      border: `1px solid hsl(var(--border))`,
+                      padding: "0.75rem",
+                    }}
+                  >
+                    <Gauge
+                      style={{
+                        width: "1rem",
+                        height: "1rem",
+                        color: `hsl(var(--muted-foreground))`,
+                      }}
+                    />
+                    <p style={{ marginTop: "0.25rem", fontWeight: 600 }}>38 mph</p>
+                    <p style={{ fontSize: "0.75rem", color: `hsl(var(--muted-foreground))` }}>
+                      Current speed
+                    </p>
+                  </div>
+                  <div
+                    style={{
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      border: `1px solid hsl(var(--border))`,
+                      padding: "0.75rem",
+                    }}
+                  >
+                    <Fuel
+                      style={{
+                        width: "1rem",
+                        height: "1rem",
+                        color: `hsl(var(--muted-foreground))`,
+                      }}
+                    />
+                    <p style={{ marginTop: "0.25rem", fontWeight: 600 }}>{v.fuel}</p>
+                    <p style={{ fontSize: "0.75rem", color: `hsl(var(--muted-foreground))` }}>
+                      Fuel level
+                    </p>
+                  </div>
                 </div>
-                <div
+                <p
                   style={{
-                    borderRadius: "calc(var(--radius) * 1.2)",
-                    border: `1px solid hsl(var(--border))`,
-                    padding: "0.75rem",
+                    paddingTop: "0.5rem",
+                    fontSize: "0.75rem",
+                    fontWeight: 500,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: `hsl(var(--muted-foreground))`,
                   }}
                 >
-                  <Fuel
-                    style={{ width: "1rem", height: "1rem", color: `hsl(var(--muted-foreground))` }}
-                  />
-                  <p style={{ marginTop: "0.25rem", fontWeight: 600 }}>{v.fuel}</p>
-                  <p style={{ fontSize: "0.75rem", color: `hsl(var(--muted-foreground))` }}>
-                    Fuel level
-                  </p>
-                </div>
+                  On-board manifest
+                </p>
+                {[
+                  ["Milwaukee M18 ProPEX Expander", "On Van"],
+                  ["Rothenberger Pipe Threader", "Checked Out"],
+                  ["Ridgid SeeSnake Reel", "In Van"],
+                  ["Fluke 1587 Multimeter", "Certified"],
+                ].map(([a, b]) => (
+                  <div
+                    key={a}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      border: `1px solid hsl(var(--border))`,
+                      paddingLeft: "0.75rem",
+                      paddingRight: "0.75rem",
+                      paddingTop: "0.5rem",
+                      paddingBottom: "0.5rem",
+                    }}
+                  >
+                    <span>{a}</span>
+                    <Pill>{b}</Pill>
+                  </div>
+                ))}
               </div>
-              <p
+            </Panel>
+          ) : (
+            <Panel style={{ height: "fit-content" }}>
+              <div
                 style={{
-                  paddingTop: "0.5rem",
-                  fontSize: "0.75rem",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
+                  padding: "2rem",
+                  textAlign: "center",
                   color: `hsl(var(--muted-foreground))`,
                 }}
               >
-                On-board manifest
-              </p>
-              {[
-                ["Milwaukee M18 ProPEX Expander", "On Van"],
-                ["Rothenberger Pipe Threader", "Checked Out"],
-                ["Ridgid SeeSnake Reel", "In Van"],
-                ["Fluke 1587 Multimeter", "Certified"],
-              ].map(([a, b]) => (
-                <div
-                  key={a}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    borderRadius: "calc(var(--radius) * 1.2)",
-                    border: `1px solid hsl(var(--border))`,
-                    paddingLeft: "0.75rem",
-                    paddingRight: "0.75rem",
-                    paddingTop: "0.5rem",
-                    paddingBottom: "0.5rem",
-                  }}
-                >
-                  <span>{a}</span>
-                  <Pill>{b}</Pill>
-                </div>
-              ))}
-            </div>
-          </Panel>
+                No data found
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
     </>

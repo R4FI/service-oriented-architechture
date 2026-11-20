@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Clock, MapPin, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Panel, Pill, Segmented, Stat, type Tone } from "@/components/app/ui";
 import { useApi } from "@/hooks/useApi";
+import { Modal } from "@/components/app/Modal";
 
 export const Route = createFileRoute("/tasks")({
   head: () => ({
@@ -100,14 +101,33 @@ function Tasks() {
   const [range, setRange] = useState("Today");
   const [tab, setTab] = useState("All Tasks");
   const [trade, setTrade] = useState("All Trades");
-  const [sel, setSel] = useState(jobs[0]!.id);
+  const [sel, setSel] = useState<string>("");
   const [q, setQ] = useState("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [formData, setFormData] = useState({
+    projectId: "",
+    title: "",
+    description: "",
+    trade: "",
+    priority: "medium",
+    dueDate: "",
+    estimatedHours: "",
+    location: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch data from API
   const { data: tasksData, loading: tasksLoading, error: tasksError } = useApi<any>("/tasks");
 
   // Fallback to default data if API data not available
-  const tasksList = tasksData?.data || jobs;
+  const tasksList = tasksData?.data || [];
+
+  // Set initial selected task when data loads
+  useEffect(() => {
+    if (tasksList.length > 0 && !sel) {
+      setSel(tasksList[0].id);
+    }
+  }, [tasksList, sel]);
 
   const list = tasksList.filter(
     (j: any) =>
@@ -115,7 +135,48 @@ function Tasks() {
       (trade === "All Trades" || j.trade === trade) &&
       (j.title + j.id).toLowerCase().includes(q.toLowerCase()),
   );
-  const job = tasksList.find((j: any) => j.id === sel)!;
+  const job = tasksList.find((j: any) => j.id === sel) || tasksList[0];
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("http://localhost/api/v1/tasks", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify({
+          ...formData,
+          estimatedHours: Number(formData.estimatedHours),
+          dueDate: new Date(formData.dueDate),
+        }),
+      });
+
+      if (response.ok) {
+        setShowAddModal(false);
+        setFormData({
+          projectId: "",
+          title: "",
+          description: "",
+          trade: "",
+          priority: "medium",
+          dueDate: "",
+          estimatedHours: "",
+          location: "",
+        });
+        window.location.reload();
+      } else {
+        const error = await response.json();
+        alert(`Error: ${error.message || "Failed to add task"}`);
+      }
+    } catch (error) {
+      alert(`Error: ${error instanceof Error ? error.message : "Failed to add task"}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <>
@@ -171,9 +232,42 @@ function Tasks() {
             gap: "0.75rem",
           }}
         >
-          <h1 style={{ fontSize: "1.5rem", fontWeight: 600, letterSpacing: "-0.025em", margin: 0 }}>
-            Tasks & Dispatch
-          </h1>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "1rem",
+            }}
+          >
+            <h1
+              style={{ fontSize: "1.5rem", fontWeight: 600, letterSpacing: "-0.025em", margin: 0 }}
+            >
+              Tasks & Dispatch
+            </h1>
+            <button
+              onClick={() => setShowAddModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.375rem",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                borderRadius: "0.5rem",
+                padding: "0.5rem 1rem",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                cursor: "pointer",
+                transition: "opacity 0.15s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              Add Task
+            </button>
+          </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
             <Segmented
               options={["Today", "This Week", "Month"]}
@@ -460,167 +554,456 @@ function Tasks() {
           </div>
 
           {/* Right: Dispatch Order Detail */}
-          <Panel title={`Dispatch Order ${job.id}`} action={<Pill tone="success">Staged</Pill>}>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "1rem",
-                padding: "1rem",
-                fontSize: "0.875rem",
-              }}
-            >
-              <p style={{ color: "hsl(var(--muted-foreground))", margin: 0 }}>{job.title}</p>
-
-              {/* Technician Card */}
+          {job ? (
+            <Panel title={`Dispatch Order ${job.id}`} action={<Pill tone="success">Staged</Pill>}>
               <div
                 style={{
                   display: "flex",
-                  alignItems: "center",
-                  gap: "0.75rem",
-                  borderRadius: "0.5rem",
-                  border: "1px solid hsl(var(--border))",
-                  padding: "0.75rem",
-                  backgroundColor: "hsl(var(--muted) / 0.3)",
+                  flexDirection: "column",
+                  gap: "1rem",
+                  padding: "1rem",
+                  fontSize: "0.875rem",
                 }}
               >
-                {job.tech ? (
-                  <>
-                    <Avatar name={job.tech} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ fontWeight: 500, margin: 0, color: "hsl(var(--foreground))" }}>
-                        {job.tech}
-                      </p>
-                      <p
-                        style={{
-                          fontSize: "0.75rem",
-                          color: "hsl(var(--muted-foreground))",
-                          margin: "0.25rem 0 0 0",
-                        }}
-                      >
-                        Ford Transit Van #04
-                      </p>
-                    </div>
-                    <Pill tone="info">En Route</Pill>
-                  </>
-                ) : (
-                  <p style={{ color: "hsl(var(--muted-foreground))", margin: 0 }}>
-                    No technician assigned yet.
-                  </p>
-                )}
-              </div>
+                <p style={{ color: "hsl(var(--muted-foreground))", margin: 0 }}>{job.title}</p>
 
-              {/* Rate & Budget */}
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-                <p
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    letterSpacing: "0.05em",
-                    textTransform: "uppercase",
-                    color: "hsl(var(--muted-foreground))",
-                    margin: 0,
-                  }}
-                >
-                  Rate & Budget Forecast
-                </p>
-                {[
-                  ["Client Bill Rate", job.price],
-                  ["Tech Labor Cost", "-$192.50"],
-                  ["Tool Equipment Fee", "+$45.00"],
-                  ["Reserved Parts", "$284.00"],
-                ].map(([label, value], idx) => (
-                  <div
-                    key={label}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      paddingBottom: idx < 3 ? "0.5rem" : "0.75rem",
-                      borderBottom: idx === 3 ? "1px solid hsl(var(--border))" : "none",
-                      color: idx === 3 ? "hsl(var(--foreground))" : "hsl(var(--muted-foreground))",
-                    }}
-                  >
-                    <span>{label}</span>
-                    <span style={{ fontWeight: idx === 3 ? 600 : 400 }}>{value}</span>
-                  </div>
-                ))}
+                {/* Technician Card */}
                 <div
                   style={{
                     display: "flex",
-                    justifyContent: "space-between",
-                    paddingTop: "0.5rem",
-                    fontWeight: 600,
-                    color: "hsl(var(--success))",
-                  }}
-                >
-                  <span>Projected Gross Profit</span>
-                  <span>$318.50</span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: "0.5rem",
-                  paddingTop: "0.5rem",
-                }}
-              >
-                <button
-                  style={{
+                    alignItems: "center",
+                    gap: "0.75rem",
                     borderRadius: "0.5rem",
                     border: "1px solid hsl(var(--border))",
-                    backgroundColor: "hsl(var(--background))",
-                    color: "hsl(var(--foreground))",
-                    paddingTop: "0.5rem",
-                    paddingBottom: "0.5rem",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                      "hsl(var(--accent))";
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                      "hsl(var(--background))";
+                    padding: "0.75rem",
+                    backgroundColor: "hsl(var(--muted) / 0.3)",
                   }}
                 >
-                  Update Order
-                </button>
-                <button
+                  {job.tech ? (
+                    <>
+                      <Avatar name={job.tech} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <p style={{ fontWeight: 500, margin: 0, color: "hsl(var(--foreground))" }}>
+                          {job.tech}
+                        </p>
+                        <p
+                          style={{
+                            fontSize: "0.75rem",
+                            color: "hsl(var(--muted-foreground))",
+                            margin: "0.25rem 0 0 0",
+                          }}
+                        >
+                          Ford Transit Van #04
+                        </p>
+                      </div>
+                      <Pill tone="info">En Route</Pill>
+                    </>
+                  ) : (
+                    <p style={{ color: "hsl(var(--muted-foreground))", margin: 0 }}>
+                      No technician assigned yet.
+                    </p>
+                  )}
+                </div>
+
+                {/* Rate & Budget */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                  <p
+                    style={{
+                      fontSize: "0.75rem",
+                      fontWeight: 600,
+                      letterSpacing: "0.05em",
+                      textTransform: "uppercase",
+                      color: "hsl(var(--muted-foreground))",
+                      margin: 0,
+                    }}
+                  >
+                    Rate & Budget Forecast
+                  </p>
+                  {[
+                    ["Client Bill Rate", job.price],
+                    ["Tech Labor Cost", "-$192.50"],
+                    ["Tool Equipment Fee", "+$45.00"],
+                    ["Reserved Parts", "$284.00"],
+                  ].map(([label, value], idx) => (
+                    <div
+                      key={label}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        paddingBottom: idx < 3 ? "0.5rem" : "0.75rem",
+                        borderBottom: idx === 3 ? "1px solid hsl(var(--border))" : "none",
+                        color:
+                          idx === 3 ? "hsl(var(--foreground))" : "hsl(var(--muted-foreground))",
+                      }}
+                    >
+                      <span>{label}</span>
+                      <span style={{ fontWeight: idx === 3 ? 600 : 400 }}>{value}</span>
+                    </div>
+                  ))}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      paddingTop: "0.5rem",
+                      fontWeight: 600,
+                      color: "hsl(var(--success))",
+                    }}
+                  >
+                    <span>Projected Gross Profit</span>
+                    <span>$318.50</span>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div
                   style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "0.375rem",
-                    borderRadius: "0.5rem",
-                    backgroundColor: "hsl(var(--brand))",
-                    color: "hsl(var(--primary-foreground))",
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: "0.5rem",
                     paddingTop: "0.5rem",
-                    paddingBottom: "0.5rem",
-                    fontWeight: 500,
-                    border: "none",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.opacity = "1";
                   }}
                 >
-                  <Check style={{ width: "1rem", height: "1rem" }} />
-                  Dispatch
-                </button>
+                  <button
+                    style={{
+                      borderRadius: "0.5rem",
+                      border: "1px solid hsl(var(--border))",
+                      backgroundColor: "hsl(var(--background))",
+                      color: "hsl(var(--foreground))",
+                      paddingTop: "0.5rem",
+                      paddingBottom: "0.5rem",
+                      fontWeight: 500,
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                        "hsl(var(--accent))";
+                    }}
+                    onMouseLeave={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                        "hsl(var(--background))";
+                    }}
+                  >
+                    Update Order
+                  </button>
+                  <button
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "0.375rem",
+                      borderRadius: "0.5rem",
+                      backgroundColor: "hsl(var(--brand))",
+                      color: "hsl(var(--primary-foreground))",
+                      paddingTop: "0.5rem",
+                      paddingBottom: "0.5rem",
+                      fontWeight: 500,
+                      border: "none",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                    }}
+                    onMouseEnter={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
+                    }}
+                    onMouseLeave={(e) => {
+                      (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+                    }}
+                  >
+                    <Check style={{ width: "1rem", height: "1rem" }} />
+                    Dispatch
+                  </button>
+                </div>
               </div>
-            </div>
-          </Panel>
+            </Panel>
+          ) : (
+            <Panel>
+              <div
+                style={{
+                  padding: "2rem",
+                  textAlign: "center",
+                  color: `hsl(var(--muted-foreground))`,
+                }}
+              >
+                No data found
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
+
+      {/* Add Task Modal */}
+      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add New Task">
+        <form
+          onSubmit={handleAddTask}
+          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+        >
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Project ID
+            </label>
+            <input
+              type="text"
+              value={formData.projectId}
+              onChange={(e) => setFormData({ ...formData, projectId: e.target.value })}
+              placeholder="e.g., PRJ-SK-401"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Task Title
+            </label>
+            <input
+              type="text"
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="e.g., Main water line repair"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Description
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              placeholder="Task details..."
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+                minHeight: "80px",
+                resize: "vertical",
+              }}
+              required
+            />
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Trade
+              </label>
+              <input
+                type="text"
+                value={formData.trade}
+                onChange={(e) => setFormData({ ...formData, trade: e.target.value })}
+                placeholder="e.g., Plumbing"
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+                required
+              />
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Priority
+              </label>
+              <select
+                value={formData.priority}
+                onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Due Date
+              </label>
+              <input
+                type="date"
+                value={formData.dueDate}
+                onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+                required
+              />
+            </div>
+
+            <div>
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "0.875rem",
+                  fontWeight: 500,
+                  marginBottom: "0.25rem",
+                }}
+              >
+                Estimated Hours
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                value={formData.estimatedHours}
+                onChange={(e) => setFormData({ ...formData, estimatedHours: e.target.value })}
+                placeholder="e.g., 8"
+                style={{
+                  width: "100%",
+                  padding: "0.5rem",
+                  border: "1px solid hsl(var(--border))",
+                  borderRadius: "0.375rem",
+                  fontSize: "0.875rem",
+                  boxSizing: "border-box",
+                }}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.25rem",
+              }}
+            >
+              Location
+            </label>
+            <input
+              type="text"
+              value={formData.location}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              placeholder="e.g., 123 Main St"
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                fontSize: "0.875rem",
+                boxSizing: "border-box",
+              }}
+              required
+            />
+          </div>
+
+          <div style={{ display: "flex", gap: "0.75rem", marginTop: "1rem" }}>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{
+                flex: 1,
+                padding: "0.5rem",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                borderRadius: "0.375rem",
+                fontWeight: 500,
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+                opacity: isSubmitting ? 0.6 : 1,
+              }}
+            >
+              {isSubmitting ? "Adding..." : "Add Task"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              style={{
+                flex: 1,
+                padding: "0.5rem",
+                backgroundColor: "hsl(var(--muted))",
+                color: "hsl(var(--foreground))",
+                border: "none",
+                borderRadius: "0.375rem",
+                fontWeight: 500,
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }

@@ -4,7 +4,7 @@
  */
 
 const API_BASE_URL = "http://localhost/api/v1";
-const DEFAULT_TENANT_ID = "default-tenant"; // Can be overridden per request
+const DEFAULT_TENANT_ID = "tenant-1"; // Can be overridden per request
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
@@ -46,19 +46,14 @@ class APIClient {
    * Make API request
    */
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const {
-      method = "GET",
-      headers = {},
-      body,
-      tenantId = this.defaultTenantId,
-    } = options;
+    const { method = "GET", headers = {}, body, tenantId = this.defaultTenantId } = options;
 
     const url = `${this.baseURL}${endpoint}`;
     const timestamp = new Date().toISOString();
 
     const requestHeaders: Record<string, string> = {
       "Content-Type": "application/json",
-      "X-Tenant-ID": tenantId,
+      "x-tenant-id": tenantId,
       ...headers,
     };
 
@@ -86,9 +81,9 @@ class APIClient {
       if (!response.ok) {
         const errorMsg = responseData?.error?.message || `HTTP ${response.status}`;
         console.error(`[API ERROR] ${method} ${endpoint}:`, errorMsg, responseData);
-        
+
         this.addLog({ ...logEntry, error: errorMsg });
-        
+
         throw {
           code: responseData?.error?.code || "API_ERROR",
           message: errorMsg,
@@ -99,14 +94,14 @@ class APIClient {
 
       console.log(`[API SUCCESS] ${method} ${endpoint}:`, responseData);
       this.addLog(logEntry);
-      
+
       return responseData.data || responseData;
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       console.error(`[API EXCEPTION] ${method} ${endpoint}:`, error);
-      
+
       this.addLog({ ...logEntry, error: errorMsg });
-      
+
       throw error;
     }
   }
@@ -142,7 +137,7 @@ class APIClient {
   /**
    * Log API request/response
    */
-  private addLog(entry: typeof this.requestLog[0]): void {
+  private addLog(entry: (typeof this.requestLog)[0]): void {
     this.requestLog.push(entry);
   }
 

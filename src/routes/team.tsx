@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Phone, UserPlus } from "lucide-react";
+import { Phone, UserPlus, Plus } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Avatar, Panel, Pill, Segmented, Stat, type Tone } from "@/components/app/ui";
 import { useApi } from "@/hooks/useApi";
+import { Modal } from "@/components/app/Modal";
 
 export const Route = createFileRoute("/team")({
   head: () => ({
@@ -99,16 +100,72 @@ const crew: {
 
 function Team() {
   const [f, setF] = useState("All Crew");
-  const [sel, setSel] = useState(crew[0]!.n);
+  const [sel, setSel] = useState<string>("");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    trades: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch data from API
   const { data: teamData, loading: teamLoading, error: teamError } = useApi<any>("/team");
 
   // Fallback to default data if API data not available
-  const teamList = teamData?.data || crew;
+  const teamList = teamData?.data || [];
+
+  // Set initial selected member when data loads
+  useEffect(() => {
+    if (teamList.length > 0 && !sel) {
+      setSel(teamList[0].n);
+    }
+  }, [teamList, sel]);
+
+  const handleAddTeam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      const response = await fetch("http://localhost/api/v1/team", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify({
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          email: formData.email,
+          phone: formData.phone,
+          trades: formData.trades.split(",").map((t) => t.trim()),
+        }),
+      });
+
+      if (response.ok) {
+        setShowAddModal(false);
+        setFormData({
+          firstName: "",
+          lastName: "",
+          email: "",
+          phone: "",
+          trades: "",
+        });
+        window.location.reload();
+      } else {
+        const error = await response.json();
+        alert(`Error: ${error.message || "Failed to add team member"}`);
+      }
+    } catch (error) {
+      alert(`Error: ${error instanceof Error ? error.message : "Failed to add team member"}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const list = teamList.filter((c: any) => f === "All Crew" || c.trade === f);
-  const p = teamList.find((c: any) => c.n === sel)!;
+  const p = teamList.find((c: any) => c.n === sel);
   return (
     <>
       <PageHeader section="Resources" title="Team" />
@@ -161,29 +218,55 @@ function Team() {
               Austin Regional District · MEP
             </p>
           </div>
-          <button
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.375rem",
-              borderRadius: "calc(var(--radius) * 1.2)",
-              backgroundColor: `hsl(var(--primary))`,
-              paddingLeft: "0.75rem",
-              paddingRight: "0.75rem",
-              paddingTop: "0.375rem",
-              paddingBottom: "0.375rem",
-              fontSize: "0.875rem",
-              fontWeight: 500,
-              color: `hsl(var(--primary-foreground))`,
-              border: "none",
-              cursor: "pointer",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
-          >
-            <UserPlus style={{ width: "1rem", height: "1rem" }} />
-            Onboard Technician
-          </button>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <button
+              onClick={() => setShowAddModal(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.375rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--primary))`,
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.375rem",
+                paddingBottom: "0.375rem",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                cursor: "pointer",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              Add Team Member
+            </button>
+            <button
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.375rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--primary))`,
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.375rem",
+                paddingBottom: "0.375rem",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                cursor: "pointer",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              <UserPlus style={{ width: "1rem", height: "1rem" }} />
+              Onboard Technician
+            </button>
+          </div>
         </div>
         <Panel>
           <div
@@ -296,96 +379,341 @@ function Team() {
               </button>
             ))}
           </div>
-          <Panel style={{ height: "fit-content" }}>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "1rem",
-                padding: "1rem",
-                fontSize: "0.875rem",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                <Avatar name={p.n} style={{ width: "3rem", height: "3rem" }} />
-                <div>
-                  <p style={{ fontWeight: 600 }}>{p.n}</p>
-                  <p style={{ color: `hsl(var(--muted-foreground))` }}>{p.role}</p>
-                </div>
-              </div>
-              <button
+          {p ? (
+            <Panel style={{ height: "fit-content" }}>
+              <div
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "0.5rem",
-                  width: "100%",
-                  borderRadius: "calc(var(--radius) * 1.2)",
-                  border: `1px solid hsl(var(--border))`,
-                  paddingTop: "0.5rem",
-                  paddingBottom: "0.5rem",
-                  backgroundColor: "transparent",
-                  cursor: "pointer",
-                  transition: "background-color 0.15s ease",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "1rem",
+                  padding: "1rem",
+                  fontSize: "0.875rem",
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = `hsl(var(--accent))`)}
-                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
               >
-                <Phone style={{ width: "1rem", height: "1rem" }} />
-                (512) 555-0194
-              </button>
-              <p
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                  <Avatar name={p.n} style={{ width: "3rem", height: "3rem" }} />
+                  <div>
+                    <p style={{ fontWeight: 600 }}>{p.n}</p>
+                    <p style={{ color: `hsl(var(--muted-foreground))` }}>{p.role}</p>
+                  </div>
+                </div>
+                <button
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "0.5rem",
+                    width: "100%",
+                    borderRadius: "calc(var(--radius) * 1.2)",
+                    border: `1px solid hsl(var(--border))`,
+                    paddingTop: "0.5rem",
+                    paddingBottom: "0.5rem",
+                    backgroundColor: "transparent",
+                    cursor: "pointer",
+                    transition: "background-color 0.15s ease",
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.backgroundColor = `hsl(var(--accent))`)
+                  }
+                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+                >
+                  <Phone style={{ width: "1rem", height: "1rem" }} />
+                  (512) 555-0194
+                </button>
+                <p
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 500,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: `hsl(var(--muted-foreground))`,
+                  }}
+                >
+                  Verified credentials
+                </p>
+                {p.certs.map((x) => (
+                  <div
+                    key={x}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      borderRadius: "calc(var(--radius) * 1.2)",
+                      border: `1px solid hsl(var(--border))`,
+                      paddingLeft: "0.75rem",
+                      paddingRight: "0.75rem",
+                      paddingTop: "0.5rem",
+                      paddingBottom: "0.5rem",
+                    }}
+                  >
+                    <span>{x}</span>
+                    <Pill tone="success">Valid</Pill>
+                  </div>
+                ))}
+                <button
+                  style={{
+                    width: "100%",
+                    borderRadius: "calc(var(--radius) * 1.2)",
+                    backgroundColor: `hsl(var(--primary))`,
+                    paddingTop: "0.5rem",
+                    paddingBottom: "0.5rem",
+                    fontWeight: 500,
+                    color: `hsl(var(--primary-foreground))`,
+                    border: "none",
+                    cursor: "pointer",
+                    transition: "opacity 0.15s ease",
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+                  onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+                >
+                  View Full Timesheet
+                </button>
+              </div>
+            </Panel>
+          ) : (
+            <Panel style={{ height: "fit-content" }}>
+              <div
                 style={{
-                  fontSize: "0.75rem",
-                  fontWeight: 500,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.05em",
+                  padding: "2rem",
+                  textAlign: "center",
                   color: `hsl(var(--muted-foreground))`,
                 }}
               >
-                Verified credentials
-              </p>
-              {p.certs.map((x) => (
-                <div
-                  key={x}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    borderRadius: "calc(var(--radius) * 1.2)",
-                    border: `1px solid hsl(var(--border))`,
-                    paddingLeft: "0.75rem",
-                    paddingRight: "0.75rem",
-                    paddingTop: "0.5rem",
-                    paddingBottom: "0.5rem",
-                  }}
-                >
-                  <span>{x}</span>
-                  <Pill tone="success">Valid</Pill>
-                </div>
-              ))}
-              <button
-                style={{
-                  width: "100%",
-                  borderRadius: "calc(var(--radius) * 1.2)",
-                  backgroundColor: `hsl(var(--primary))`,
-                  paddingTop: "0.5rem",
-                  paddingBottom: "0.5rem",
-                  fontWeight: 500,
-                  color: `hsl(var(--primary-foreground))`,
-                  border: "none",
-                  cursor: "pointer",
-                  transition: "opacity 0.15s ease",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
-                onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
-              >
-                View Full Timesheet
-              </button>
-            </div>
-          </Panel>
+                No data found
+              </div>
+            </Panel>
+          )}
         </div>
       </div>
+
+      {/* Add Team Member Modal */}
+      <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add Team Member">
+        <form
+          onSubmit={handleAddTeam}
+          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+        >
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.375rem",
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              First Name
+            </label>
+            <input
+              type="text"
+              value={formData.firstName}
+              onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+              placeholder="Enter first name"
+              required
+              style={{
+                width: "100%",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 0.75rem",
+                fontSize: "0.875rem",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.375rem",
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Last Name
+            </label>
+            <input
+              type="text"
+              value={formData.lastName}
+              onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+              placeholder="Enter last name"
+              required
+              style={{
+                width: "100%",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 0.75rem",
+                fontSize: "0.875rem",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.375rem",
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Email
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="Enter email address"
+              required
+              style={{
+                width: "100%",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 0.75rem",
+                fontSize: "0.875rem",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.375rem",
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Phone
+            </label>
+            <input
+              type="tel"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="Enter phone number"
+              required
+              style={{
+                width: "100%",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 0.75rem",
+                fontSize: "0.875rem",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                marginBottom: "0.375rem",
+                color: "hsl(var(--foreground))",
+              }}
+            >
+              Trades (comma-separated)
+            </label>
+            <input
+              type="text"
+              value={formData.trades}
+              onChange={(e) => setFormData({ ...formData, trades: e.target.value })}
+              placeholder="e.g., Plumbing, Electrical, HVAC"
+              required
+              style={{
+                width: "100%",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 0.75rem",
+                fontSize: "0.875rem",
+                backgroundColor: "hsl(var(--background))",
+                color: "hsl(var(--foreground))",
+                boxSizing: "border-box",
+              }}
+            />
+            <p
+              style={{
+                fontSize: "0.75rem",
+                color: "hsl(var(--muted-foreground))",
+                marginTop: "0.375rem",
+              }}
+            >
+              Enter trades separated by commas (e.g., Plumbing, Electrical)
+            </p>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              gap: "0.75rem",
+              paddingTop: "1rem",
+              borderTop: "1px solid hsl(var(--border))",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowAddModal(false)}
+              style={{
+                flex: 1,
+                borderRadius: "calc(var(--radius) * 1.2)",
+                border: `1px solid hsl(var(--border))`,
+                padding: "0.5rem 1rem",
+                backgroundColor: "transparent",
+                color: "hsl(var(--foreground))",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                cursor: "pointer",
+                transition: "background-color 0.15s ease",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.backgroundColor = `hsl(var(--muted) / 0.5)`)
+              }
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              style={{
+                flex: 1,
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                padding: "0.5rem 1rem",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+                opacity: isSubmitting ? 0.6 : 1,
+                transition: "opacity 0.15s ease",
+              }}
+              onMouseEnter={(e) => {
+                if (!isSubmitting) (e.currentTarget as HTMLButtonElement).style.opacity = "0.9";
+              }}
+              onMouseLeave={(e) => {
+                if (!isSubmitting) (e.currentTarget as HTMLButtonElement).style.opacity = "1";
+              }}
+            >
+              {isSubmitting ? "Adding..." : "Add Team Member"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 }

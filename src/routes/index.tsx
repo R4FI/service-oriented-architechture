@@ -118,10 +118,10 @@ function Dashboard() {
   } = useApi<any>("/dashboard");
 
   // Fallback to default data if API data not available
-  const projects = dashboardData?.data || defaultProjects;
-  const upcomingTasks = defaultUpcomingTasks;
-  const teamMembers = defaultTeamMembers;
-  const chartData = defaultChartData;
+  const projects = dashboardData?.data || [];
+  const upcomingTasks = [];
+  const teamMembers = [];
+  const chartData = [];
 
   const totalActive = projects.length;
   const onTrackProjects = projects.filter((p: any) => p.status === "on-track").length;
@@ -256,127 +256,139 @@ function Dashboard() {
               }
             >
               <div style={{ display: "flex", flexDirection: "column" }}>
-                {projects.map((project, idx) => (
-                  <div
-                    key={project.id}
-                    style={{
-                      padding: "1rem",
-                      borderBottom:
-                        idx < projects.length - 1 ? "1px solid hsl(var(--border))" : "none",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.75rem",
-                      transition: "background-color 0.15s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.backgroundColor =
-                        "hsl(var(--muted) / 0.5)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
-                    }}
-                  >
+                {projects && projects.length > 0 ? (
+                  projects.map((project, idx) => (
                     <div
+                      key={project.id}
                       style={{
+                        padding: "1rem",
+                        borderBottom:
+                          idx < projects.length - 1 ? "1px solid hsl(var(--border))" : "none",
                         display: "flex",
-                        alignItems: "start",
-                        justifyContent: "space-between",
+                        flexDirection: "column",
                         gap: "0.75rem",
+                        transition: "background-color 0.15s ease",
+                      }}
+                      onMouseEnter={(e) => {
+                        (e.currentTarget as HTMLDivElement).style.backgroundColor =
+                          "hsl(var(--muted) / 0.5)";
+                      }}
+                      onMouseLeave={(e) => {
+                        (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
                       }}
                     >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <p style={{ fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>
-                          {project.name}
-                        </p>
-                        <p
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "start",
+                          justifyContent: "space-between",
+                          gap: "0.75rem",
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>
+                            {project.name}
+                          </p>
+                          <p
+                            style={{
+                              fontSize: "0.75rem",
+                              color: "hsl(var(--muted-foreground))",
+                              margin: "0.25rem 0 0 0",
+                            }}
+                          >
+                            {project.id}
+                          </p>
+                        </div>
+                        <Pill tone={project.status === "on-track" ? "success" : "warning"}>
+                          {project.status === "on-track" ? "On Track" : "At Risk"}
+                        </Pill>
+                      </div>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "repeat(3, 1fr)",
+                          gap: "0.5rem",
+                          fontSize: "0.75rem",
+                        }}
+                      >
+                        <div>
+                          <p
+                            style={{
+                              color: "hsl(var(--muted-foreground))",
+                              margin: 0,
+                            }}
+                          >
+                            Budget
+                          </p>
+                          <p style={{ fontWeight: 500, margin: 0 }}>{project.budget}</p>
+                        </div>
+                        <div>
+                          <p
+                            style={{
+                              color: "hsl(var(--muted-foreground))",
+                              margin: 0,
+                            }}
+                          >
+                            Spent
+                          </p>
+                          <p style={{ fontWeight: 500, margin: 0 }}>{project.spent}</p>
+                        </div>
+                        <div>
+                          <p
+                            style={{
+                              color: "hsl(var(--muted-foreground))",
+                              margin: 0,
+                            }}
+                          >
+                            Days Left
+                          </p>
+                          <p style={{ fontWeight: 500, margin: 0 }}>{project.daysLeft} days</p>
+                        </div>
+                      </div>
+                      <div>
+                        <div
                           style={{
+                            marginBottom: "0.25rem",
+                            display: "flex",
+                            justifyContent: "space-between",
                             fontSize: "0.75rem",
                             color: "hsl(var(--muted-foreground))",
-                            margin: "0.25rem 0 0 0",
                           }}
                         >
-                          {project.id}
-                        </p>
-                      </div>
-                      <Pill tone={project.status === "on-track" ? "success" : "warning"}>
-                        {project.status === "on-track" ? "On Track" : "At Risk"}
-                      </Pill>
-                    </div>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(3, 1fr)",
-                        gap: "0.5rem",
-                        fontSize: "0.75rem",
-                      }}
-                    >
-                      <div>
-                        <p
-                          style={{
-                            color: "hsl(var(--muted-foreground))",
-                            margin: 0,
-                          }}
-                        >
-                          Budget
-                        </p>
-                        <p style={{ fontWeight: 500, margin: 0 }}>{project.budget}</p>
-                      </div>
-                      <div>
-                        <p
-                          style={{
-                            color: "hsl(var(--muted-foreground))",
-                            margin: 0,
-                          }}
-                        >
-                          Spent
-                        </p>
-                        <p style={{ fontWeight: 500, margin: 0 }}>{project.spent}</p>
-                      </div>
-                      <div>
-                        <p
-                          style={{
-                            color: "hsl(var(--muted-foreground))",
-                            margin: 0,
-                          }}
-                        >
-                          Days Left
-                        </p>
-                        <p style={{ fontWeight: 500, margin: 0 }}>{project.daysLeft} days</p>
-                      </div>
-                    </div>
-                    <div>
-                      <div
-                        style={{
-                          marginBottom: "0.25rem",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          fontSize: "0.75rem",
-                          color: "hsl(var(--muted-foreground))",
-                        }}
-                      >
-                        <span>Progress: {project.progress}%</span>
-                      </div>
-                      <div
-                        style={{
-                          height: "0.375rem",
-                          borderRadius: "9999px",
-                          backgroundColor: "hsl(var(--muted))",
-                          overflow: "hidden",
-                        }}
-                      >
+                          <span>Progress: {project.progress}%</span>
+                        </div>
                         <div
                           style={{
                             height: "0.375rem",
                             borderRadius: "9999px",
-                            backgroundColor: "hsl(var(--brand))",
-                            width: `${project.progress}%`,
-                            transition: "width 0.3s ease",
+                            backgroundColor: "hsl(var(--muted))",
+                            overflow: "hidden",
                           }}
-                        />
+                        >
+                          <div
+                            style={{
+                              height: "0.375rem",
+                              borderRadius: "9999px",
+                              backgroundColor: "hsl(var(--brand))",
+                              width: `${project.progress}%`,
+                              transition: "width 0.3s ease",
+                            }}
+                          />
+                        </div>
                       </div>
                     </div>
+                  ))
+                ) : (
+                  <div
+                    style={{
+                      padding: "2rem",
+                      textAlign: "center",
+                      color: `hsl(var(--muted-foreground))`,
+                    }}
+                  >
+                    No data found
                   </div>
-                ))}
+                )}
               </div>
             </Panel>
 
@@ -432,81 +444,93 @@ function Dashboard() {
               }
             >
               <div style={{ display: "flex", flexDirection: "column" }}>
-                {teamMembers.map((member, idx) => (
-                  <div
-                    key={member.name}
-                    style={{
-                      padding: "0.75rem",
-                      borderBottom:
-                        idx < teamMembers.length - 1 ? "1px solid hsl(var(--border))" : "none",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "0.5rem",
-                      transition: "background-color 0.15s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.backgroundColor =
-                        "hsl(var(--muted) / 0.5)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
-                    }}
-                  >
+                {teamMembers && teamMembers.length > 0 ? (
+                  teamMembers.map((member, idx) => (
                     <div
+                      key={member.name}
                       style={{
+                        padding: "0.75rem",
+                        borderBottom:
+                          idx < teamMembers.length - 1 ? "1px solid hsl(var(--border))" : "none",
                         display: "flex",
                         alignItems: "center",
+                        justifyContent: "space-between",
                         gap: "0.5rem",
-                        minWidth: 0,
-                        flex: 1,
+                        transition: "background-color 0.15s ease",
+                      }}
+                      onMouseEnter={(e) => {
+                        (e.currentTarget as HTMLDivElement).style.backgroundColor =
+                          "hsl(var(--muted) / 0.5)";
+                      }}
+                      onMouseLeave={(e) => {
+                        (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
                       }}
                     >
-                      <Avatar name={member.name} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <p
-                          style={{
-                            fontSize: "0.875rem",
-                            fontWeight: 500,
-                            margin: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {member.name}
-                        </p>
-                        <p
-                          style={{
-                            fontSize: "0.75rem",
-                            color: "hsl(var(--muted-foreground))",
-                            margin: "0.125rem 0 0 0",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {member.role}
-                        </p>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          minWidth: 0,
+                          flex: 1,
+                        }}
+                      >
+                        <Avatar name={member.name} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <p
+                            style={{
+                              fontSize: "0.875rem",
+                              fontWeight: 500,
+                              margin: 0,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {member.name}
+                          </p>
+                          <p
+                            style={{
+                              fontSize: "0.75rem",
+                              color: "hsl(var(--muted-foreground))",
+                              margin: "0.125rem 0 0 0",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {member.role}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <Pill
-                      tone={
-                        member.status === "on-site"
-                          ? "success"
+                      <Pill
+                        tone={
+                          member.status === "on-site"
+                            ? "success"
+                            : member.status === "en-route"
+                              ? "info"
+                              : "default"
+                        }
+                      >
+                        {member.status === "on-site"
+                          ? "On Site"
                           : member.status === "en-route"
-                            ? "info"
-                            : "default"
-                      }
-                    >
-                      {member.status === "on-site"
-                        ? "On Site"
-                        : member.status === "en-route"
-                          ? "En Route"
-                          : "Office"}
-                    </Pill>
+                            ? "En Route"
+                            : "Office"}
+                      </Pill>
+                    </div>
+                  ))
+                ) : (
+                  <div
+                    style={{
+                      padding: "2rem",
+                      textAlign: "center",
+                      color: `hsl(var(--muted-foreground))`,
+                    }}
+                  >
+                    No data found
                   </div>
-                ))}
+                )}
               </div>
             </Panel>
 
@@ -571,69 +595,83 @@ function Dashboard() {
           }
         >
           <div style={{ display: "flex", flexDirection: "column" }}>
-            {upcomingTasks.map((task, idx) => (
+            {upcomingTasks && upcomingTasks.length > 0 ? (
+              upcomingTasks.map((task, idx) => (
+                <div
+                  key={task.id}
+                  style={{
+                    padding: "1rem",
+                    borderBottom:
+                      idx < upcomingTasks.length - 1 ? "1px solid hsl(var(--border))" : "none",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.5rem",
+                    transition: "background-color 0.15s ease",
+                  }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.backgroundColor =
+                      "hsl(var(--muted) / 0.5)";
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "start",
+                      justifyContent: "space-between",
+                      gap: "0.75rem",
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>
+                        {task.title}
+                      </p>
+                      <p
+                        style={{
+                          fontSize: "0.75rem",
+                          color: "hsl(var(--muted-foreground))",
+                          margin: "0.25rem 0 0 0",
+                        }}
+                      >
+                        {task.location}
+                      </p>
+                    </div>
+                    <Pill tone={task.priority}>{task.value}</Pill>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "1rem",
+                      fontSize: "0.75rem",
+                      color: "hsl(var(--muted-foreground))",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                      <Clock style={{ width: "0.75rem", height: "0.75rem" }} />
+                      {task.time}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                      <Avatar name={task.technician} />
+                      {task.technician}
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
               <div
-                key={task.id}
                 style={{
-                  padding: "1rem",
-                  borderBottom:
-                    idx < upcomingTasks.length - 1 ? "1px solid hsl(var(--border))" : "none",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "0.5rem",
-                  transition: "background-color 0.15s ease",
-                }}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.backgroundColor =
-                    "hsl(var(--muted) / 0.5)";
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLDivElement).style.backgroundColor = "transparent";
+                  padding: "2rem",
+                  textAlign: "center",
+                  color: `hsl(var(--muted-foreground))`,
                 }}
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "start",
-                    justifyContent: "space-between",
-                    gap: "0.75rem",
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontSize: "0.875rem", fontWeight: 500, margin: 0 }}>{task.title}</p>
-                    <p
-                      style={{
-                        fontSize: "0.75rem",
-                        color: "hsl(var(--muted-foreground))",
-                        margin: "0.25rem 0 0 0",
-                      }}
-                    >
-                      {task.location}
-                    </p>
-                  </div>
-                  <Pill tone={task.priority}>{task.value}</Pill>
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "1rem",
-                    fontSize: "0.75rem",
-                    color: "hsl(var(--muted-foreground))",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                    <Clock style={{ width: "0.75rem", height: "0.75rem" }} />
-                    {task.time}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-                    <Avatar name={task.technician} />
-                    {task.technician}
-                  </div>
-                </div>
+                No data found
               </div>
-            ))}
+            )}
           </div>
         </Panel>
       </div>

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
+import { Modal } from "@/components/app/Modal";
 import { useApi } from "@/hooks/useApi";
 
 export const Route = createFileRoute("/material")({
@@ -118,6 +119,19 @@ function Material() {
   const [stockLevel, setStockLevel] = useState("All");
   const [category, setCategory] = useState("All Categories");
   const [sortBy, setSortBy] = useState("Most Critical");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    sku: "",
+    category: "",
+    quantityInStock: "",
+    reorderLevel: "",
+    unitCost: "",
+    unit: "",
+    location: "",
+    supplier: "",
+  });
 
   // Fetch data from API
   const {
@@ -127,7 +141,58 @@ function Material() {
   } = useApi<any>("/material");
 
   // Fallback to default data if API data not available
-  const materialList = materialData?.data || inventoryItems;
+  const materialList = materialData?.data || [];
+
+  const handleAddMaterial = async () => {
+    try {
+      const numericFormData = {
+        ...formData,
+        quantityInStock: Number(formData.quantityInStock),
+        reorderLevel: Number(formData.reorderLevel),
+        unitCost: Number(formData.unitCost),
+      };
+
+      const response = await fetch("http://localhost/api/v1/material", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-tenant-id": "tenant-1",
+        },
+        body: JSON.stringify(numericFormData),
+      });
+
+      if (response.ok) {
+        // Reset form and close modal
+        setFormData({
+          name: "",
+          description: "",
+          sku: "",
+          category: "",
+          quantityInStock: "",
+          reorderLevel: "",
+          unitCost: "",
+          unit: "",
+          location: "",
+          supplier: "",
+        });
+        setIsModalOpen(false);
+        // TODO: Show success toast and refresh material list
+      } else {
+        console.error("Error adding material:", response.statusText);
+        // TODO: Show error toast
+      }
+    } catch (error) {
+      console.error("Error adding material:", error);
+      // TODO: Show error toast
+    }
+  };
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
 
   const statusColors = {
     success: {
@@ -251,6 +316,31 @@ function Material() {
             >
               <RefreshCw style={{ width: "1rem", height: "1rem", color: `hsl(var(--brand))` }} />
               Transfer Stock
+            </button>
+            <button
+              onClick={() => setIsModalOpen(true)}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                paddingLeft: "1rem",
+                paddingRight: "1rem",
+                paddingTop: "0.5rem",
+                paddingBottom: "0.5rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "opacity 0.15s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              Add Material
             </button>
             <button
               style={{
@@ -636,195 +726,210 @@ function Material() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inventoryItems.map((item) => {
-                    const colors = statusColors[item.statusTone as keyof typeof statusColors];
-                    return (
-                      <tr
-                        key={item.id}
-                        style={{
-                          borderBottom: `1px solid hsl(var(--border))`,
-                          backgroundColor:
-                            item.statusTone !== "success" ? colors.bg : "transparent",
-                          transition: "background-color 0.15s ease",
-                        }}
-                      >
-                        <td style={{ padding: "1rem 1rem 1rem 1rem", fontSize: "0.875rem" }}>
-                          <div style={{ fontWeight: 600, color: `hsl(var(--foreground))` }}>
-                            {item.name}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "0.7rem",
-                              color: `hsl(var(--muted-foreground))`,
-                              fontFamily: "monospace",
-                              marginTop: "0.25rem",
-                            }}
-                          >
-                            {item.sku}
-                          </div>
-                        </td>
-                        <td style={{ padding: "1rem 0.75rem", fontSize: "0.75rem" }}>
-                          <span
-                            style={{
-                              paddingLeft: "0.5rem",
-                              paddingRight: "0.5rem",
-                              paddingTop: "0.125rem",
-                              paddingBottom: "0.125rem",
-                              borderRadius: "0.25rem",
-                              backgroundColor: `hsl(var(--muted))`,
-                              color: `hsl(var(--foreground))`,
-                              fontWeight: 500,
-                            }}
-                          >
-                            {item.category}
-                          </span>
-                        </td>
-                        <td
+                  {materialList && materialList.length > 0 ? (
+                    materialList.map((item: any) => {
+                      const colors = statusColors[item.statusTone as keyof typeof statusColors];
+                      return (
+                        <tr
+                          key={item.id}
                           style={{
-                            padding: "1rem 0.75rem",
-                            textAlign: "right",
-                            fontSize: "0.875rem",
-                            fontWeight: 600,
-                            fontFamily: "monospace",
+                            borderBottom: `1px solid hsl(var(--border))`,
+                            backgroundColor:
+                              item.statusTone !== "success" ? colors.bg : "transparent",
+                            transition: "background-color 0.15s ease",
                           }}
                         >
-                          {item.onHand}
-                        </td>
-                        <td style={{ padding: "1rem 0.75rem", textAlign: "right" }}>
-                          <span
-                            style={{
-                              paddingLeft: "0.5rem",
-                              paddingRight: "0.5rem",
-                              paddingTop: "0.125rem",
-                              paddingBottom: "0.125rem",
-                              borderRadius: "0.25rem",
-                              backgroundColor: `hsl(var(--brand) / 0.1)`,
-                              color: `hsl(var(--brand))`,
-                              fontWeight: 600,
-                              fontSize: "0.75rem",
-                              fontFamily: "monospace",
-                            }}
-                          >
-                            {item.staged}
-                          </span>
-                        </td>
-                        <td
-                          style={{
-                            padding: "1rem 0.75rem",
-                            textAlign: "right",
-                            fontSize: "0.875rem",
-                            fontWeight: 700,
-                            color: `hsl(var(--success))`,
-                            fontFamily: "monospace",
-                          }}
-                        >
-                          {item.available}
-                        </td>
-                        <td
-                          style={{
-                            padding: "1rem 0.75rem",
-                            fontSize: "0.75rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.375rem",
-                          }}
-                        >
-                          <MapPin
-                            style={{
-                              width: "0.875rem",
-                              height: "0.875rem",
-                              color: `hsl(var(--muted-foreground))`,
-                            }}
-                          />
-                          <span style={{ fontWeight: 500, color: `hsl(var(--foreground))` }}>
-                            {item.location}
-                          </span>
-                        </td>
-                        <td style={{ padding: "1rem 0.75rem", textAlign: "center" }}>
-                          <span
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "0.375rem",
-                              paddingLeft: "0.5rem",
-                              paddingRight: "0.5rem",
-                              paddingTop: "0.25rem",
-                              paddingBottom: "0.25rem",
-                              borderRadius: "9999px",
-                              backgroundColor: colors.bg,
-                              color: colors.text,
-                              fontSize: "0.7rem",
-                              fontWeight: 600,
-                              border: `1px solid ${colors.text}33`,
-                            }}
-                          >
+                          <td style={{ padding: "1rem 1rem 1rem 1rem", fontSize: "0.875rem" }}>
+                            <div style={{ fontWeight: 600, color: `hsl(var(--foreground))` }}>
+                              {item.name}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: "0.7rem",
+                                color: `hsl(var(--muted-foreground))`,
+                                fontFamily: "monospace",
+                                marginTop: "0.25rem",
+                              }}
+                            >
+                              {item.sku}
+                            </div>
+                          </td>
+                          <td style={{ padding: "1rem 0.75rem", fontSize: "0.75rem" }}>
                             <span
                               style={{
-                                width: "0.375rem",
-                                height: "0.375rem",
-                                borderRadius: "50%",
-                                backgroundColor: colors.dot,
+                                paddingLeft: "0.5rem",
+                                paddingRight: "0.5rem",
+                                paddingTop: "0.125rem",
+                                paddingBottom: "0.125rem",
+                                borderRadius: "0.25rem",
+                                backgroundColor: `hsl(var(--muted))`,
+                                color: `hsl(var(--foreground))`,
+                                fontWeight: 500,
                               }}
-                            ></span>
-                            {item.status}
-                          </span>
-                        </td>
-                        <td
-                          style={{
-                            padding: "1rem 1rem",
-                            textAlign: "right",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "flex-end",
-                            gap: "0.375rem",
-                          }}
-                        >
-                          <button
+                            >
+                              {item.category}
+                            </span>
+                          </td>
+                          <td
                             style={{
-                              padding: "0.375rem",
-                              borderRadius: "calc(var(--radius) * 1.2)",
-                              border: "none",
-                              backgroundColor: "transparent",
-                              cursor: "pointer",
-                              color: `hsl(var(--muted-foreground))`,
-                              transition: "all 0.15s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.backgroundColor = `hsl(var(--muted))`;
-                              e.currentTarget.style.color = `hsl(var(--foreground))`;
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.backgroundColor = "transparent";
-                              e.currentTarget.style.color = `hsl(var(--muted-foreground))`;
+                              padding: "1rem 0.75rem",
+                              textAlign: "right",
+                              fontSize: "0.875rem",
+                              fontWeight: 600,
+                              fontFamily: "monospace",
                             }}
                           >
-                            <Bookmark style={{ width: "1rem", height: "1rem" }} />
-                          </button>
-                          <button
+                            {item.onHand}
+                          </td>
+                          <td style={{ padding: "1rem 0.75rem", textAlign: "right" }}>
+                            <span
+                              style={{
+                                paddingLeft: "0.5rem",
+                                paddingRight: "0.5rem",
+                                paddingTop: "0.125rem",
+                                paddingBottom: "0.125rem",
+                                borderRadius: "0.25rem",
+                                backgroundColor: `hsl(var(--brand) / 0.1)`,
+                                color: `hsl(var(--brand))`,
+                                fontWeight: 600,
+                                fontSize: "0.75rem",
+                                fontFamily: "monospace",
+                              }}
+                            >
+                              {item.staged}
+                            </span>
+                          </td>
+                          <td
                             style={{
-                              padding: "0.375rem",
-                              borderRadius: "calc(var(--radius) * 1.2)",
-                              border: "none",
-                              backgroundColor: "transparent",
-                              cursor: "pointer",
-                              color: `hsl(var(--muted-foreground))`,
-                              transition: "all 0.15s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.backgroundColor = `hsl(var(--muted))`;
-                              e.currentTarget.style.color = `hsl(var(--foreground))`;
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.backgroundColor = "transparent";
-                              e.currentTarget.style.color = `hsl(var(--muted-foreground))`;
+                              padding: "1rem 0.75rem",
+                              textAlign: "right",
+                              fontSize: "0.875rem",
+                              fontWeight: 700,
+                              color: `hsl(var(--success))`,
+                              fontFamily: "monospace",
                             }}
                           >
-                            <MoreVertical style={{ width: "1rem", height: "1rem" }} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            {item.available}
+                          </td>
+                          <td
+                            style={{
+                              padding: "1rem 0.75rem",
+                              fontSize: "0.75rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.375rem",
+                            }}
+                          >
+                            <MapPin
+                              style={{
+                                width: "0.875rem",
+                                height: "0.875rem",
+                                color: `hsl(var(--muted-foreground))`,
+                              }}
+                            />
+                            <span style={{ fontWeight: 500, color: `hsl(var(--foreground))` }}>
+                              {item.location}
+                            </span>
+                          </td>
+                          <td style={{ padding: "1rem 0.75rem", textAlign: "center" }}>
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "0.375rem",
+                                paddingLeft: "0.5rem",
+                                paddingRight: "0.5rem",
+                                paddingTop: "0.25rem",
+                                paddingBottom: "0.25rem",
+                                borderRadius: "9999px",
+                                backgroundColor: colors.bg,
+                                color: colors.text,
+                                fontSize: "0.7rem",
+                                fontWeight: 600,
+                                border: `1px solid ${colors.text}33`,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: "0.375rem",
+                                  height: "0.375rem",
+                                  borderRadius: "50%",
+                                  backgroundColor: colors.dot,
+                                }}
+                              ></span>
+                              {item.status}
+                            </span>
+                          </td>
+                          <td
+                            style={{
+                              padding: "1rem 1rem",
+                              textAlign: "right",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "flex-end",
+                              gap: "0.375rem",
+                            }}
+                          >
+                            <button
+                              style={{
+                                padding: "0.375rem",
+                                borderRadius: "calc(var(--radius) * 1.2)",
+                                border: "none",
+                                backgroundColor: "transparent",
+                                cursor: "pointer",
+                                color: `hsl(var(--muted-foreground))`,
+                                transition: "all 0.15s ease",
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.backgroundColor = `hsl(var(--muted))`;
+                                e.currentTarget.style.color = `hsl(var(--foreground))`;
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.backgroundColor = "transparent";
+                                e.currentTarget.style.color = `hsl(var(--muted-foreground))`;
+                              }}
+                            >
+                              <Bookmark style={{ width: "1rem", height: "1rem" }} />
+                            </button>
+                            <button
+                              style={{
+                                padding: "0.375rem",
+                                borderRadius: "calc(var(--radius) * 1.2)",
+                                border: "none",
+                                backgroundColor: "transparent",
+                                cursor: "pointer",
+                                color: `hsl(var(--muted-foreground))`,
+                                transition: "all 0.15s ease",
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.backgroundColor = `hsl(var(--muted))`;
+                                e.currentTarget.style.color = `hsl(var(--foreground))`;
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.backgroundColor = "transparent";
+                                e.currentTarget.style.color = `hsl(var(--muted-foreground))`;
+                              }}
+                            >
+                              <MoreVertical style={{ width: "1rem", height: "1rem" }} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        style={{
+                          padding: "2rem",
+                          textAlign: "center",
+                          color: `hsl(var(--muted-foreground))`,
+                        }}
+                      >
+                        No data found
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1311,6 +1416,331 @@ function Material() {
           </div>
         </div>
       </div>
+
+      {/* Add Material Modal */}
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Add Material">
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {/* Name */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+            >
+              Material Name
+            </label>
+            <input
+              type="text"
+              placeholder='e.g., 3/4" PEX-A Flexible Tubing 100ft'
+              value={formData.name}
+              onChange={(e) => handleInputChange("name", e.target.value)}
+              style={{
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.5rem",
+                paddingBottom: "0.5rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--muted) / 0.5)`,
+                border: `1px solid hsl(var(--border))`,
+                fontSize: "0.875rem",
+                color: `hsl(var(--foreground))`,
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Description */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+            >
+              Description
+            </label>
+            <textarea
+              placeholder="Additional details about the material"
+              value={formData.description}
+              onChange={(e) => handleInputChange("description", e.target.value)}
+              style={{
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.5rem",
+                paddingBottom: "0.5rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--muted) / 0.5)`,
+                border: `1px solid hsl(var(--border))`,
+                fontSize: "0.875rem",
+                color: `hsl(var(--foreground))`,
+                fontFamily: "inherit",
+                minHeight: "80px",
+                resize: "vertical",
+              }}
+            />
+          </div>
+
+          {/* Grid: SKU and Category */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                SKU
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., PLM-PEX-075"
+                value={formData.sku}
+                onChange={(e) => handleInputChange("sku", e.target.value)}
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                Category
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., Plumbing"
+                value={formData.category}
+                onChange={(e) => handleInputChange("category", e.target.value)}
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Grid: Quantity and Reorder Level */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                Quantity in Stock
+              </label>
+              <input
+                type="number"
+                placeholder="0"
+                value={formData.quantityInStock}
+                onChange={(e) => handleInputChange("quantityInStock", e.target.value)}
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                Reorder Level
+              </label>
+              <input
+                type="number"
+                placeholder="0"
+                value={formData.reorderLevel}
+                onChange={(e) => handleInputChange("reorderLevel", e.target.value)}
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Grid: Unit Cost and Unit */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                Unit Cost ($)
+              </label>
+              <input
+                type="number"
+                placeholder="0.00"
+                value={formData.unitCost}
+                onChange={(e) => handleInputChange("unitCost", e.target.value)}
+                step="0.01"
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+              <label
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+              >
+                Unit (coils, units, rolls, etc.)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g., coils"
+                value={formData.unit}
+                onChange={(e) => handleInputChange("unit", e.target.value)}
+                style={{
+                  paddingLeft: "0.75rem",
+                  paddingRight: "0.75rem",
+                  paddingTop: "0.5rem",
+                  paddingBottom: "0.5rem",
+                  borderRadius: "calc(var(--radius) * 1.2)",
+                  backgroundColor: `hsl(var(--muted) / 0.5)`,
+                  border: `1px solid hsl(var(--border))`,
+                  fontSize: "0.875rem",
+                  color: `hsl(var(--foreground))`,
+                  fontFamily: "inherit",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Location */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+            >
+              Location
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., Central Hub Bay 22"
+              value={formData.location}
+              onChange={(e) => handleInputChange("location", e.target.value)}
+              style={{
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.5rem",
+                paddingBottom: "0.5rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--muted) / 0.5)`,
+                border: `1px solid hsl(var(--border))`,
+                fontSize: "0.875rem",
+                color: `hsl(var(--foreground))`,
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Supplier */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
+            <label
+              style={{ fontSize: "0.875rem", fontWeight: 600, color: `hsl(var(--foreground))` }}
+            >
+              Supplier
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., Supplier Name"
+              value={formData.supplier}
+              onChange={(e) => handleInputChange("supplier", e.target.value)}
+              style={{
+                paddingLeft: "0.75rem",
+                paddingRight: "0.75rem",
+                paddingTop: "0.5rem",
+                paddingBottom: "0.5rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--muted) / 0.5)`,
+                border: `1px solid hsl(var(--border))`,
+                fontSize: "0.875rem",
+                color: `hsl(var(--foreground))`,
+                fontFamily: "inherit",
+              }}
+            />
+          </div>
+
+          {/* Action Buttons */}
+          <div style={{ display: "flex", gap: "0.75rem", marginTop: "1.5rem" }}>
+            <button
+              onClick={() => setIsModalOpen(false)}
+              style={{
+                flex: 1,
+                paddingLeft: "1rem",
+                paddingRight: "1rem",
+                paddingTop: "0.625rem",
+                paddingBottom: "0.625rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--card))`,
+                color: `hsl(var(--foreground))`,
+                border: `1px solid hsl(var(--border))`,
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "all 0.15s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = `hsl(var(--muted))`)}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = `hsl(var(--card))`)}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleAddMaterial}
+              style={{
+                flex: 1,
+                paddingLeft: "1rem",
+                paddingRight: "1rem",
+                paddingTop: "0.625rem",
+                paddingBottom: "0.625rem",
+                borderRadius: "calc(var(--radius) * 1.2)",
+                backgroundColor: `hsl(var(--primary))`,
+                color: `hsl(var(--primary-foreground))`,
+                border: "none",
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                transition: "opacity 0.15s ease",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            >
+              Add Material
+            </button>
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
