@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   Outlet,
   Link,
@@ -6,6 +7,7 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { useSecureStorage } from "@/hooks/useSecureStorage";
 
 import "../styles.css";
 import { AppShell } from "../components/app/AppShell";
@@ -77,12 +79,39 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  const { getToken } = useSecureStorage();
+  const currentPath = router.state.location.pathname;
+
+  // Check if on auth pages (signin/signup)
+  const isAuthPage = currentPath === "/signin" || currentPath === "/signup";
+
+  useEffect(() => {
+    // Don't redirect from auth pages
+    if (isAuthPage) {
+      return;
+    }
+
+    // Check for valid token using useSecureStorage
+    const token = getToken();
+
+    if (!token) {
+      // No token, redirect to signin
+      router.navigate({ to: "/signin" });
+    }
+  }, [router, isAuthPage, getToken]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell>
+      {isAuthPage ? (
+        // Auth pages - no AppShell
         <Outlet />
-      </AppShell>
+      ) : (
+        // Other pages - with AppShell
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      )}
     </QueryClientProvider>
   );
 }

@@ -10,45 +10,27 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BudgetRouteImport } from './routes/budget'
-import { Route as CalendarRouteImport } from './routes/calendar'
-import { Route as EquipmentRouteImport } from './routes/equipment'
-import { Route as HelpRouteImport } from './routes/help'
-import { Route as MaterialRouteImport } from './routes/material'
+import { Route as AssignmentsRouteImport } from './routes/assignments'
+import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ProjectsRouteImport } from './routes/projects'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as SiteReportsRouteImport } from './routes/site-reports'
-import { Route as TasksRouteImport } from './routes/tasks'
-import { Route as TeamRouteImport } from './routes/team'
+import { Route as SigninRouteImport } from './routes/signin'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as WorkOrdersRouteImport } from './routes/work-orders'
+import { Route as WorkersRouteImport } from './routes/workers'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BudgetRoute = BudgetRouteImport.update({
-  id: '/budget',
-  path: '/budget',
+const AssignmentsRoute = AssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CalendarRoute = CalendarRouteImport.update({
-  id: '/calendar',
-  path: '/calendar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EquipmentRoute = EquipmentRouteImport.update({
-  id: '/equipment',
-  path: '/equipment',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HelpRoute = HelpRouteImport.update({
-  id: '/help',
-  path: '/help',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MaterialRoute = MaterialRouteImport.update({
-  id: '/material',
-  path: '/material',
+const OrganizationsRoute = OrganizationsRouteImport.update({
+  id: '/organizations',
+  path: '/organizations',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjectsRoute = ProjectsRouteImport.update({
@@ -56,121 +38,100 @@ const ProjectsRoute = ProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const SigninRoute = SigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SiteReportsRoute = SiteReportsRouteImport.update({
-  id: '/site-reports',
-  path: '/site-reports',
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TasksRoute = TasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
+const WorkOrdersRoute = WorkOrdersRouteImport.update({
+  id: '/work-orders',
+  path: '/work-orders',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TeamRoute = TeamRouteImport.update({
-  id: '/team',
-  path: '/team',
+const WorkersRoute = WorkersRouteImport.update({
+  id: '/workers',
+  path: '/workers',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/budget': typeof BudgetRoute
-  '/calendar': typeof CalendarRoute
-  '/equipment': typeof EquipmentRoute
-  '/help': typeof HelpRoute
-  '/material': typeof MaterialRoute
+  '/assignments': typeof AssignmentsRoute
+  '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/site-reports': typeof SiteReportsRoute
-  '/tasks': typeof TasksRoute
-  '/team': typeof TeamRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
+  '/work-orders': typeof WorkOrdersRoute
+  '/workers': typeof WorkersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/budget': typeof BudgetRoute
-  '/calendar': typeof CalendarRoute
-  '/equipment': typeof EquipmentRoute
-  '/help': typeof HelpRoute
-  '/material': typeof MaterialRoute
+  '/assignments': typeof AssignmentsRoute
+  '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/site-reports': typeof SiteReportsRoute
-  '/tasks': typeof TasksRoute
-  '/team': typeof TeamRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
+  '/work-orders': typeof WorkOrdersRoute
+  '/workers': typeof WorkersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/budget': typeof BudgetRoute
-  '/calendar': typeof CalendarRoute
-  '/equipment': typeof EquipmentRoute
-  '/help': typeof HelpRoute
-  '/material': typeof MaterialRoute
+  '/assignments': typeof AssignmentsRoute
+  '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
-  '/settings': typeof SettingsRoute
-  '/site-reports': typeof SiteReportsRoute
-  '/tasks': typeof TasksRoute
-  '/team': typeof TeamRoute
+  '/signin': typeof SigninRoute
+  '/signup': typeof SignupRoute
+  '/work-orders': typeof WorkOrdersRoute
+  '/workers': typeof WorkersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/budget'
-    | '/calendar'
-    | '/equipment'
-    | '/help'
-    | '/material'
+    | '/assignments'
+    | '/organizations'
     | '/projects'
-    | '/settings'
-    | '/site-reports'
-    | '/tasks'
-    | '/team'
+    | '/signin'
+    | '/signup'
+    | '/work-orders'
+    | '/workers'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/budget'
-    | '/calendar'
-    | '/equipment'
-    | '/help'
-    | '/material'
+    | '/assignments'
+    | '/organizations'
     | '/projects'
-    | '/settings'
-    | '/site-reports'
-    | '/tasks'
-    | '/team'
+    | '/signin'
+    | '/signup'
+    | '/work-orders'
+    | '/workers'
   id:
     | '__root__'
     | '/'
-    | '/budget'
-    | '/calendar'
-    | '/equipment'
-    | '/help'
-    | '/material'
+    | '/assignments'
+    | '/organizations'
     | '/projects'
-    | '/settings'
-    | '/site-reports'
-    | '/tasks'
-    | '/team'
+    | '/signin'
+    | '/signup'
+    | '/work-orders'
+    | '/workers'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  BudgetRoute: typeof BudgetRoute
-  CalendarRoute: typeof CalendarRoute
-  EquipmentRoute: typeof EquipmentRoute
-  HelpRoute: typeof HelpRoute
-  MaterialRoute: typeof MaterialRoute
+  AssignmentsRoute: typeof AssignmentsRoute
+  OrganizationsRoute: typeof OrganizationsRoute
   ProjectsRoute: typeof ProjectsRoute
-  SettingsRoute: typeof SettingsRoute
-  SiteReportsRoute: typeof SiteReportsRoute
-  TasksRoute: typeof TasksRoute
-  TeamRoute: typeof TeamRoute
+  SigninRoute: typeof SigninRoute
+  SignupRoute: typeof SignupRoute
+  WorkOrdersRoute: typeof WorkOrdersRoute
+  WorkersRoute: typeof WorkersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -182,39 +143,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/budget': {
-      id: '/budget'
-      path: '/budget'
-      fullPath: '/budget'
-      preLoaderRoute: typeof BudgetRouteImport
+    '/assignments': {
+      id: '/assignments'
+      path: '/assignments'
+      fullPath: '/assignments'
+      preLoaderRoute: typeof AssignmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/calendar': {
-      id: '/calendar'
-      path: '/calendar'
-      fullPath: '/calendar'
-      preLoaderRoute: typeof CalendarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/equipment': {
-      id: '/equipment'
-      path: '/equipment'
-      fullPath: '/equipment'
-      preLoaderRoute: typeof EquipmentRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/help': {
-      id: '/help'
-      path: '/help'
-      fullPath: '/help'
-      preLoaderRoute: typeof HelpRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/material': {
-      id: '/material'
-      path: '/material'
-      fullPath: '/material'
-      preLoaderRoute: typeof MaterialRouteImport
+    '/organizations': {
+      id: '/organizations'
+      path: '/organizations'
+      fullPath: '/organizations'
+      preLoaderRoute: typeof OrganizationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/projects': {
@@ -224,32 +164,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
+    '/signin': {
+      id: '/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/site-reports': {
-      id: '/site-reports'
-      path: '/site-reports'
-      fullPath: '/site-reports'
-      preLoaderRoute: typeof SiteReportsRouteImport
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tasks': {
-      id: '/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof TasksRouteImport
+    '/work-orders': {
+      id: '/work-orders'
+      path: '/work-orders'
+      fullPath: '/work-orders'
+      preLoaderRoute: typeof WorkOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/team': {
-      id: '/team'
-      path: '/team'
-      fullPath: '/team'
-      preLoaderRoute: typeof TeamRouteImport
+    '/workers': {
+      id: '/workers'
+      path: '/workers'
+      fullPath: '/workers'
+      preLoaderRoute: typeof WorkersRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -257,16 +197,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  BudgetRoute: BudgetRoute,
-  CalendarRoute: CalendarRoute,
-  EquipmentRoute: EquipmentRoute,
-  HelpRoute: HelpRoute,
-  MaterialRoute: MaterialRoute,
+  AssignmentsRoute: AssignmentsRoute,
+  OrganizationsRoute: OrganizationsRoute,
   ProjectsRoute: ProjectsRoute,
-  SettingsRoute: SettingsRoute,
-  SiteReportsRoute: SiteReportsRoute,
-  TasksRoute: TasksRoute,
-  TeamRoute: TeamRoute,
+  SigninRoute: SigninRoute,
+  SignupRoute: SignupRoute,
+  WorkOrdersRoute: WorkOrdersRoute,
+  WorkersRoute: WorkersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

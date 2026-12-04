@@ -2,12 +2,9 @@ import {
   Home,
   FolderKanban,
   ListChecks,
-  CalendarDays,
-  ClipboardList,
-  Wallet,
-  Package,
+  CheckSquare,
   Users,
-  Wrench,
+  Building2,
   LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
@@ -22,19 +19,10 @@ export const navGroups: NavGroup[] = [
     items: [
       { title: "Dashboard", to: "/", icon: Home },
       { title: "Projects", to: "/projects", icon: FolderKanban },
-      { title: "Tasks", to: "/tasks", icon: ListChecks },
-      { title: "Calendar", to: "/calendar", icon: CalendarDays },
-      { title: "Site Reports", to: "/site-reports", icon: ClipboardList },
-      { title: "Budget & Cost", to: "/budget", icon: Wallet },
-    ],
-  },
-  {
-    title: "Resources",
-    icon: Package,
-    items: [
-      { title: "Material", to: "/material", icon: Package },
-      { title: "Team", to: "/team", icon: Users },
-      { title: "Equipment", to: "/equipment", icon: Wrench },
+      { title: "Work Orders", to: "/work-orders", icon: ListChecks },
+      { title: "Assignments", to: "/assignments", icon: CheckSquare },
+      { title: "Workers", to: "/workers", icon: Users },
+      { title: "Organizations", to: "/organizations", icon: Building2 },
     ],
   },
 ];

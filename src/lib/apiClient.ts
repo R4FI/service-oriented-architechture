@@ -51,11 +51,19 @@ class APIClient {
     const url = `${this.baseURL}${endpoint}`;
     const timestamp = new Date().toISOString();
 
+    // Get JWT token from cookies
+    const token = this.getTokenFromCookie();
+
     const requestHeaders: Record<string, string> = {
       "Content-Type": "application/json",
       "x-tenant-id": tenantId,
       ...headers,
     };
+
+    // Add authorization header if token exists
+    if (token) {
+      requestHeaders["Authorization"] = `Bearer ${token}`;
+    }
 
     const logEntry = {
       timestamp,
@@ -71,6 +79,7 @@ class APIClient {
         method,
         headers: requestHeaders,
         body: body ? JSON.stringify(body) : undefined,
+        credentials: "include",
       });
 
       const responseData = await response.json();
@@ -95,7 +104,8 @@ class APIClient {
       console.log(`[API SUCCESS] ${method} ${endpoint}:`, responseData);
       this.addLog(logEntry);
 
-      return responseData.data || responseData;
+      // Return the full response - components will handle data extraction
+      return responseData;
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       console.error(`[API EXCEPTION] ${method} ${endpoint}:`, error);
@@ -160,6 +170,16 @@ class APIClient {
    */
   clearLogs() {
     this.requestLog = [];
+  }
+
+  /**
+   * Get JWT token from cookies
+   */
+  private getTokenFromCookie(): string | null {
+    if (typeof document === "undefined") return null;
+    const cookies = document.cookie.split("; ");
+    const tokenCookie = cookies.find((row) => row.startsWith("token="));
+    return tokenCookie ? tokenCookie.split("=")[1] : null;
   }
 
   /**

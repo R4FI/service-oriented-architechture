@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, HelpCircle, MoreHorizontal, Settings, X } from "lucide-react";
+import { ChevronDown, MoreHorizontal, X } from "lucide-react";
 import { navGroups } from "./nav";
 
 interface AppSidebarProps {
@@ -269,50 +269,6 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
             transition: "opacity 0.3s ease",
           }}
         >
-          <Link
-            to="/help"
-            style={getLinkStyle("/help") as React.CSSProperties}
-            onMouseEnter={(e) => {
-              if (path !== "/help") {
-                (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
-                  "hsl(var(--sidebar-accent) / 0.7)";
-                (e.currentTarget as HTMLAnchorElement).style.color =
-                  "hsl(var(--sidebar-accent-foreground))";
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (path !== "/help") {
-                (e.currentTarget as HTMLAnchorElement).style.backgroundColor = "transparent";
-                (e.currentTarget as HTMLAnchorElement).style.color =
-                  "hsl(var(--sidebar-foreground) / 0.8)";
-              }
-            }}
-          >
-            <HelpCircle style={{ width: "1rem", height: "1rem", flexShrink: 0 }} />
-            <span style={{ whiteSpace: "nowrap" }}>Help</span>
-          </Link>
-          <Link
-            to="/settings"
-            style={getLinkStyle("/settings") as React.CSSProperties}
-            onMouseEnter={(e) => {
-              if (path !== "/settings") {
-                (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
-                  "hsl(var(--sidebar-accent) / 0.7)";
-                (e.currentTarget as HTMLAnchorElement).style.color =
-                  "hsl(var(--sidebar-accent-foreground))";
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (path !== "/settings") {
-                (e.currentTarget as HTMLAnchorElement).style.backgroundColor = "transparent";
-                (e.currentTarget as HTMLAnchorElement).style.color =
-                  "hsl(var(--sidebar-foreground) / 0.8)";
-              }
-            }}
-          >
-            <Settings style={{ width: "1rem", height: "1rem", flexShrink: 0 }} />
-            <span style={{ whiteSpace: "nowrap" }}>Settings</span>
-          </Link>
           <div
             style={{
               marginTop: "0.75rem",
