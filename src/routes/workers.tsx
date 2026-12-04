@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
 import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 
 export const Route = createFileRoute("/workers")({
   head: () => ({
@@ -20,6 +21,7 @@ interface Worker {
   phone: string;
   skills: string[];
   status: "ACTIVE" | "INACTIVE" | "ON_LEAVE";
+  role: "ADMIN" | "WORKER";
   createdAt?: string;
   updatedAt?: string;
 }
@@ -50,8 +52,10 @@ interface AvailabilityListResponse {
 }
 
 function Workers() {
-  const { getToken } = useSecureStorage();
-  const token = getToken();
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet, getHeaders } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
+  const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,7 @@ function Workers() {
     phone: "",
     skills: "",
     status: "ACTIVE",
+    role: "WORKER",
   });
 
   const [editData, setEditData] = useState({
@@ -80,6 +85,7 @@ function Workers() {
     phone: "",
     skills: "",
     status: "ACTIVE",
+    role: "WORKER",
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -96,9 +102,7 @@ function Workers() {
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
         const response = await fetch(url.toString(), {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: getHeadersForGet(),
         });
 
         if (!response.ok) {
@@ -115,8 +119,8 @@ function Workers() {
       }
     };
 
-    if (token) fetchWorkers();
-  }, [page, pageSize, statusFilter, token]);
+    if (authInfo) fetchWorkers();
+  }, [page, pageSize, statusFilter, authInfo]);
 
   const handleCreateWorker = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,14 +133,12 @@ function Workers() {
         phone: formData.phone,
         skills: formData.skills.split(",").map((s) => s.trim()),
         status: formData.status,
+        role: formData.role,
       };
 
       const response = await fetch("http://localhost/api/v1/workers", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getHeaders(),
         body: JSON.stringify(payload),
       });
 
@@ -153,6 +155,7 @@ function Workers() {
         phone: "",
         skills: "",
         status: "ACTIVE",
+        role: "WORKER",
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create worker");
@@ -173,14 +176,12 @@ function Workers() {
         phone: editData.phone,
         skills: editData.skills.split(",").map((s) => s.trim()),
         status: editData.status,
+        role: editData.role,
       };
 
       const response = await fetch(`http://localhost/api/v1/workers/${selectedWorker.workerId}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getHeaders(),
         body: JSON.stringify(payload),
       });
 
@@ -211,9 +212,7 @@ function Workers() {
     try {
       const response = await fetch(`http://localhost/api/v1/workers/${selectedWorkerId}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getHeaders(),
       });
 
       if (!response.ok) {
@@ -244,7 +243,7 @@ function Workers() {
     }
   };
 
-  if (!token) {
+  if (!authInfo) {
     return (
       <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>Not authenticated</div>
     );
@@ -282,24 +281,26 @@ function Workers() {
           }}
         >
           <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0 }}>All Workers</h1>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.5rem 1rem",
-              backgroundColor: "hsl(var(--primary))",
-              color: "hsl(var(--primary-foreground))",
-              border: "none",
-              borderRadius: "0.375rem",
-              cursor: "pointer",
-              fontWeight: 500,
-            }}
-          >
-            <Plus style={{ width: "1rem", height: "1rem" }} />
-            Add Worker
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setShowCreateModal(true)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                padding: "0.5rem 1rem",
+                backgroundColor: "hsl(var(--primary))",
+                color: "hsl(var(--primary-foreground))",
+                border: "none",
+                borderRadius: "0.375rem",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              Add Worker
+            </button>
+          )}
         </div>
 
         {/* Stats */}
@@ -408,53 +409,59 @@ function Workers() {
                   </div>
                   <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
                     <Pill tone={getStatusColor(worker.status)}>{worker.status}</Pill>
-                    <button
-                      onClick={() => {
-                        setSelectedWorker(worker);
-                        setEditData({
-                          name: worker.name,
-                          phone: worker.phone,
-                          skills: worker.skills.join(", "),
-                          status: worker.status,
-                        });
-                        setShowEditModal(true);
-                      }}
-                      style={{
-                        padding: "0.375rem",
-                        backgroundColor: "hsl(var(--info) / 0.1)",
-                        color: "hsl(var(--info))",
-                        border: "1px solid hsl(var(--info))",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: "2rem",
-                        height: "2rem",
-                      }}
-                      title="Edit worker"
-                    >
-                      <Edit2 style={{ width: "1rem", height: "1rem" }} />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteWorker(worker.workerId)}
-                      style={{
-                        padding: "0.375rem",
-                        backgroundColor: "hsl(var(--danger) / 0.1)",
-                        color: "hsl(var(--danger))",
-                        border: "1px solid hsl(var(--danger))",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: "2rem",
-                        height: "2rem",
-                      }}
-                      title="Delete worker"
-                    >
-                      <Trash2 style={{ width: "1rem", height: "1rem" }} />
-                    </button>
+                    <Pill tone={worker.role === "ADMIN" ? "danger" : "muted"}>{worker.role}</Pill>
+                    {isAdmin && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setSelectedWorker(worker);
+                            setEditData({
+                              name: worker.name,
+                              phone: worker.phone,
+                              skills: worker.skills.join(", "),
+                              status: worker.status,
+                              role: worker.role,
+                            });
+                            setShowEditModal(true);
+                          }}
+                          style={{
+                            padding: "0.375rem",
+                            backgroundColor: "hsl(var(--info) / 0.1)",
+                            color: "hsl(var(--info))",
+                            border: "1px solid hsl(var(--info))",
+                            borderRadius: "0.375rem",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: "2rem",
+                            height: "2rem",
+                          }}
+                          title="Edit worker"
+                        >
+                          <Edit2 style={{ width: "1rem", height: "1rem" }} />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteWorker(worker.workerId)}
+                          style={{
+                            padding: "0.375rem",
+                            backgroundColor: "hsl(var(--danger) / 0.1)",
+                            color: "hsl(var(--danger))",
+                            border: "1px solid hsl(var(--danger))",
+                            borderRadius: "0.375rem",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: "2rem",
+                            height: "2rem",
+                          }}
+                          title="Delete worker"
+                        >
+                          <Trash2 style={{ width: "1rem", height: "1rem" }} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -659,6 +666,25 @@ function Workers() {
               <option>ON_LEAVE</option>
             </select>
           </div>
+          <div>
+            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+              Role
+            </label>
+            <select
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                boxSizing: "border-box",
+              }}
+            >
+              <option>WORKER</option>
+              <option>ADMIN</option>
+            </select>
+          </div>
           <div style={{ display: "flex", gap: "0.5rem" }}>
             <button
               type="submit"
@@ -773,6 +799,25 @@ function Workers() {
               <option>ACTIVE</option>
               <option>INACTIVE</option>
               <option>ON_LEAVE</option>
+            </select>
+          </div>
+          <div>
+            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+              Role
+            </label>
+            <select
+              value={editData.role}
+              onChange={(e) => setEditData({ ...editData, role: e.target.value })}
+              style={{
+                width: "100%",
+                padding: "0.5rem",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.375rem",
+                boxSizing: "border-box",
+              }}
+            >
+              <option>WORKER</option>
+              <option>ADMIN</option>
             </select>
           </div>
           <div style={{ display: "flex", gap: "0.5rem" }}>

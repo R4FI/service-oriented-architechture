@@ -80,7 +80,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const { getToken } = useSecureStorage();
+  const { getAuthInfo } = useSecureStorage();
   const currentPath = router.state.location.pathname;
 
   // Check if on auth pages (signin/signup)
@@ -92,14 +92,18 @@ function RootComponent() {
       return;
     }
 
-    // Check for valid token using useSecureStorage
-    const token = getToken();
+    // Check for valid auth info using useSecureStorage
+    const authInfo = getAuthInfo();
 
-    if (!token) {
-      // No token, redirect to signin
-      router.navigate({ to: "/signin" });
+    if (!authInfo) {
+      // No auth info, redirect to signin
+      // Use setTimeout to avoid redirect loop during initial render
+      const timer = setTimeout(() => {
+        router.navigate({ to: "/signin" });
+      }, 100);
+      return () => clearTimeout(timer);
     }
-  }, [router, isAuthPage, getToken]);
+  }, [router, isAuthPage, getAuthInfo]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
 import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 
 export const Route = createFileRoute("/projects")({
   head: () => ({
@@ -35,8 +36,10 @@ interface ListResponse {
 }
 
 function Projects() {
-  const { getToken } = useSecureStorage();
-  const token = getToken();
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet, getHeaders } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
+  const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,9 +74,7 @@ function Projects() {
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
         const response = await fetch(url.toString(), {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: getHeadersForGet(),
         });
 
         if (!response.ok) {
@@ -90,8 +91,8 @@ function Projects() {
       }
     };
 
-    if (token) fetchProjects();
-  }, [page, pageSize, statusFilter, token]);
+    if (authInfo) fetchProjects();
+  }, [page, pageSize, statusFilter, authInfo]);
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,10 +101,7 @@ function Projects() {
     try {
       const response = await fetch("http://localhost/api/v1/projects", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getHeaders(),
         body: JSON.stringify(formData),
       });
 
@@ -140,9 +138,7 @@ function Projects() {
     try {
       const response = await fetch(`http://localhost/api/v1/projects/${selectedProjectId}`, {
         method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: getHeaders(),
       });
 
       if (!response.ok) {
@@ -175,7 +171,7 @@ function Projects() {
     }
   };
 
-  if (!token) {
+  if (!authInfo) {
     return (
       <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>
         Not authenticated. Please sign in.
@@ -215,24 +211,26 @@ function Projects() {
           }}
         >
           <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0 }}>All Projects</h1>
-          <button
-            onClick={() => setShowModal(true)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.5rem 1rem",
-              backgroundColor: "hsl(var(--primary))",
-              color: "hsl(var(--primary-foreground))",
-              border: "none",
-              borderRadius: "0.375rem",
-              cursor: "pointer",
-              fontWeight: 500,
-            }}
-          >
-            <Plus style={{ width: "1rem", height: "1rem" }} />
-            New Project
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setShowModal(true)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                padding: "0.5rem 1rem",
+                backgroundColor: "hsl(var(--primary))",
+                color: "hsl(var(--primary-foreground))",
+                border: "none",
+                borderRadius: "0.375rem",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              New Project
+            </button>
+          )}
         </div>
 
         {/* Stats */}
@@ -343,25 +341,27 @@ function Projects() {
                     <Pill tone={getStatusColor(project.status)}>
                       {project.status.replace(/_/g, " ")}
                     </Pill>
-                    <button
-                      onClick={() => handleDeleteProject(project.projectId)}
-                      style={{
-                        padding: "0.375rem",
-                        backgroundColor: "hsl(var(--danger) / 0.1)",
-                        color: "hsl(var(--danger))",
-                        border: "1px solid hsl(var(--danger))",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        width: "2rem",
-                        height: "2rem",
-                      }}
-                      title="Delete project"
-                    >
-                      <Trash2 style={{ width: "1rem", height: "1rem" }} />
-                    </button>
+                    {isAdmin && (
+                      <button
+                        onClick={() => handleDeleteProject(project.projectId)}
+                        style={{
+                          padding: "0.375rem",
+                          backgroundColor: "hsl(var(--danger) / 0.1)",
+                          color: "hsl(var(--danger))",
+                          border: "1px solid hsl(var(--danger))",
+                          borderRadius: "0.375rem",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: "2rem",
+                          height: "2rem",
+                        }}
+                        title="Delete project"
+                      >
+                        <Trash2 style={{ width: "1rem", height: "1rem" }} />
+                      </button>
+                    )}
                   </div>
                 </div>
 

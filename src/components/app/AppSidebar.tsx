@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, MoreHorizontal, X } from "lucide-react";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { ChevronDown, MoreHorizontal, X, LogOut } from "lucide-react";
 import { navGroups } from "./nav";
+import { useSecureStorage } from "@/hooks/useSecureStorage";
 
 interface AppSidebarProps {
   open: boolean;
@@ -10,6 +11,10 @@ interface AppSidebarProps {
 
 export function AppSidebar({ open, onClose }: AppSidebarProps) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const { getAuthInfo, clearAll } = useSecureStorage();
+  const authInfo = getAuthInfo();
+
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     Navigation: true,
     Resources: true,
@@ -17,6 +22,8 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
   const [isDesktop, setIsDesktop] = useState(
     typeof window !== "undefined" && window.innerWidth >= 1024,
   );
+  const [userInitials, setUserInitials] = useState("");
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
     const handleResize = () => {
@@ -25,6 +32,48 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  useEffect(() => {
+    // Generate initials from user name
+    if (authInfo?.name) {
+      const names = authInfo.name.split(" ");
+      const initials = names.map((n) => n.charAt(0).toUpperCase()).join("");
+      setUserInitials(initials.slice(0, 2));
+    }
+  }, [authInfo]);
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    const token = authInfo?.token;
+
+    try {
+      // Call sign-out endpoint if token exists
+      if (token) {
+        await fetch("http://localhost/api/v1/auth/signout", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+            "X-User-ID": authInfo.userId,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Sign out request failed:", error);
+    } finally {
+      // Clear all stored data regardless of API response
+      clearAll();
+      setIsSigningOut(false);
+
+      // Close sidebar if on mobile
+      if (!isDesktop) {
+        onClose();
+      }
+
+      // Redirect to signin
+      navigate({ to: "/signin" });
+    }
+  };
 
   const getLinkStyle = (to: string) => ({
     display: "flex",
@@ -89,6 +138,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
           borderRight: isDesktop && open ? "1px solid hsl(var(--sidebar-border))" : "none",
         }}
       >
+        {/* Header */}
         <div
           style={{
             display: "flex",
@@ -121,7 +171,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
               }}
             />
             <span style={{ fontWeight: 600, letterSpacing: "-0.025em", whiteSpace: "nowrap" }}>
-              Structuras
+              Structura
             </span>
           </div>
           <button
@@ -159,6 +209,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
           />
         </div>
 
+        {/* Navigation */}
         <nav
           style={{
             marginTop: "1rem",
@@ -257,6 +308,7 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
           ))}
         </nav>
 
+        {/* Footer - User Info & Sign Out */}
         <div
           style={{
             display: "flex",
@@ -269,56 +321,98 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
             transition: "opacity 0.3s ease",
           }}
         >
-          <div
-            style={{
-              marginTop: "0.75rem",
-              paddingTop: "0.75rem",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.625rem",
-              paddingLeft: "0.625rem",
-              paddingRight: "0.625rem",
-              paddingBottom: "0.5rem",
-              borderTop: "1px solid hsl(var(--sidebar-border))",
-            }}
-          >
+          {authInfo && (
             <div
               style={{
-                display: "grid",
-                width: "1.75rem",
-                height: "1.75rem",
-                placeItems: "center",
-                borderRadius: "9999px",
-                backgroundColor: "hsl(var(--brand-soft))",
-                fontSize: "0.75rem",
-                fontWeight: 600,
-                color: "hsl(var(--brand))",
-                flexShrink: 0,
+                marginTop: "0.75rem",
+                paddingTop: "0.75rem",
+                paddingBottom: "0.5rem",
+                display: "flex",
+                alignItems: "center",
+                gap: "0.625rem",
+                paddingLeft: "0.625rem",
+                paddingRight: "0.625rem",
+                borderTop: "1px solid hsl(var(--sidebar-border))",
               }}
             >
-              LR
+              <div
+                style={{
+                  display: "grid",
+                  width: "1.75rem",
+                  height: "1.75rem",
+                  placeItems: "center",
+                  borderRadius: "9999px",
+                  backgroundColor: "hsl(var(--brand-soft))",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  color: "hsl(var(--brand))",
+                  flexShrink: 0,
+                }}
+              >
+                {userInitials || "U"}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p
+                  style={{
+                    fontSize: "0.875rem",
+                    fontWeight: 500,
+                    margin: 0,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {authInfo.name || "User"}
+                </p>
+                <p
+                  style={{
+                    fontSize: "0.75rem",
+                    color: "hsl(var(--muted-foreground))",
+                    margin: "0.125rem 0 0 0",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {authInfo.userRole}
+                </p>
+              </div>
+              <button
+                onClick={handleSignOut}
+                disabled={isSigningOut}
+                style={{
+                  backgroundColor: "transparent",
+                  border: "none",
+                  color: "hsl(var(--muted-foreground))",
+                  cursor: isSigningOut ? "not-allowed" : "pointer",
+                  padding: "0.375rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: "0.375rem",
+                  transition: "all 0.15s ease",
+                  flexShrink: 0,
+                  opacity: isSigningOut ? 0.5 : 1,
+                }}
+                onMouseEnter={(e) => {
+                  if (!isSigningOut) {
+                    (e.currentTarget as HTMLButtonElement).style.backgroundColor =
+                      "hsl(var(--accent))";
+                    (e.currentTarget as HTMLButtonElement).style.color = "hsl(var(--foreground))";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  (e.currentTarget as HTMLButtonElement).style.backgroundColor = "transparent";
+                  (e.currentTarget as HTMLButtonElement).style.color =
+                    "hsl(var(--muted-foreground))";
+                }}
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut style={{ width: "1rem", height: "1rem" }} />
+              </button>
             </div>
-            <span
-              style={{
-                flex: 1,
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              Ludvig Riskt
-            </span>
-            <MoreHorizontal
-              style={{
-                width: "1rem",
-                height: "1rem",
-                color: "hsl(var(--muted-foreground))",
-                flexShrink: 0,
-              }}
-            />
-          </div>
+          )}
         </div>
       </aside>
     </>

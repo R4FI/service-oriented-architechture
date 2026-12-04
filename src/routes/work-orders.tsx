@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
 import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 
 export const Route = createFileRoute("/work-orders")({
   head: () => ({
@@ -49,8 +50,10 @@ interface ProjectListResponse {
 }
 
 function WorkOrders() {
-  const { getToken } = useSecureStorage();
-  const token = getToken();
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet, getHeaders } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
+  const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -127,7 +130,7 @@ function WorkOrders() {
 
         const response = await fetch(url.toString(), {
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
         });
 
@@ -145,8 +148,8 @@ function WorkOrders() {
       }
     };
 
-    if (token) fetchWorkOrders();
-  }, [page, pageSize, statusFilter, priorityFilter, token]);
+    if (authInfo) fetchWorkOrders();
+  }, [page, pageSize, statusFilter, priorityFilter, authInfo]);
 
   // Fetch projects for dropdown
   useEffect(() => {
@@ -154,7 +157,7 @@ function WorkOrders() {
       try {
         const response = await fetch("http://localhost/api/v1/projects?pageSize=100", {
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
         });
 
@@ -169,10 +172,10 @@ function WorkOrders() {
       }
     };
 
-    if (token && showCreateModal) {
+    if (authInfo && showCreateModal) {
       fetchProjects();
     }
-  }, [token, showCreateModal]);
+  }, [authInfo, showCreateModal]);
 
   // Fetch available workers for assignment
   useEffect(() => {
@@ -180,7 +183,7 @@ function WorkOrders() {
       try {
         const response = await fetch("http://localhost/api/v1/workers?pageSize=100&status=ACTIVE", {
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
         });
 
@@ -196,10 +199,10 @@ function WorkOrders() {
       }
     };
 
-    if (token && showAssignModal) {
+    if (authInfo && showAssignModal) {
       fetchAvailableWorkers();
     }
-  }, [token, showAssignModal]);
+  }, [authInfo, showAssignModal]);
 
   const handleCreateWorkOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -218,7 +221,7 @@ function WorkOrders() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...getHeaders(),
         },
         body: JSON.stringify(payload),
       });
@@ -262,7 +265,7 @@ function WorkOrders() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
           body: JSON.stringify(payload),
         },
@@ -297,7 +300,7 @@ function WorkOrders() {
       const response = await fetch(`http://localhost/api/v1/work-orders/${selectedWorkOrderId}`, {
         method: "DELETE",
         headers: {
-          Authorization: `Bearer ${token}`,
+          ...getHeaders(),
         },
       });
 
@@ -328,7 +331,7 @@ function WorkOrders() {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
           body: JSON.stringify(statusData),
         },
@@ -375,7 +378,7 @@ function WorkOrders() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
           body: JSON.stringify(payload),
         },
@@ -423,7 +426,7 @@ function WorkOrders() {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
           body: JSON.stringify(payload),
         },
@@ -471,7 +474,7 @@ function WorkOrders() {
     }
   };
 
-  if (!token) {
+  if (!authInfo) {
     return (
       <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>Not authenticated</div>
     );
@@ -509,24 +512,26 @@ function WorkOrders() {
           }}
         >
           <h1 style={{ fontSize: "1.5rem", fontWeight: 600, margin: 0 }}>All Work Orders</h1>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.5rem 1rem",
-              backgroundColor: "hsl(var(--primary))",
-              color: "hsl(var(--primary-foreground))",
-              border: "none",
-              borderRadius: "0.375rem",
-              cursor: "pointer",
-              fontWeight: 500,
-            }}
-          >
-            <Plus style={{ width: "1rem", height: "1rem" }} />
-            New Work Order
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setShowCreateModal(true)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                padding: "0.5rem 1rem",
+                backgroundColor: "hsl(var(--primary))",
+                color: "hsl(var(--primary-foreground))",
+                border: "none",
+                borderRadius: "0.375rem",
+                cursor: "pointer",
+                fontWeight: 500,
+              }}
+            >
+              <Plus style={{ width: "1rem", height: "1rem" }} />
+              New Work Order
+            </button>
+          )}
         </div>
 
         {/* Stats */}
@@ -738,26 +743,28 @@ function WorkOrders() {
                 </div>
 
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                  <button
-                    onClick={() => {
-                      setSelectedWorkOrder(workOrder);
-                      setShowAssignModal(true);
-                    }}
-                    style={{
-                      flex: 1,
-                      minWidth: "80px",
-                      padding: "0.5rem",
-                      backgroundColor: "hsl(var(--primary))",
-                      color: "hsl(var(--primary-foreground))",
-                      border: "none",
-                      borderRadius: "0.375rem",
-                      cursor: "pointer",
-                      fontSize: "0.875rem",
-                      fontWeight: 500,
-                    }}
-                  >
-                    Assign
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => {
+                        setSelectedWorkOrder(workOrder);
+                        setShowAssignModal(true);
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: "80px",
+                        padding: "0.5rem",
+                        backgroundColor: "hsl(var(--primary))",
+                        color: "hsl(var(--primary-foreground))",
+                        border: "none",
+                        borderRadius: "0.375rem",
+                        cursor: "pointer",
+                        fontSize: "0.875rem",
+                        fontWeight: 500,
+                      }}
+                    >
+                      Assign
+                    </button>
+                  )}
 
                   {workOrder.status === "OPEN" && (
                     <button
@@ -827,20 +834,22 @@ function WorkOrders() {
                     </>
                   )}
 
-                  <button
-                    onClick={() => handleDeleteWorkOrder(workOrder.workOrderId)}
-                    style={{
-                      padding: "0.5rem 1rem",
-                      backgroundColor: "hsl(var(--danger) / 0.1)",
-                      color: "hsl(var(--danger))",
-                      border: "none",
-                      borderRadius: "0.375rem",
-                      cursor: "pointer",
-                    }}
-                    title="Delete work order"
-                  >
-                    <Trash2 style={{ width: "1rem", height: "1rem" }} />
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleDeleteWorkOrder(workOrder.workOrderId)}
+                      style={{
+                        padding: "0.5rem 1rem",
+                        backgroundColor: "hsl(var(--danger) / 0.1)",
+                        color: "hsl(var(--danger))",
+                        border: "none",
+                        borderRadius: "0.375rem",
+                        cursor: "pointer",
+                      }}
+                      title="Delete work order"
+                    >
+                      <Trash2 style={{ width: "1rem", height: "1rem" }} />
+                    </button>
+                  )}
                 </div>
               </div>
             </Panel>

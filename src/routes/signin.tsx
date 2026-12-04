@@ -9,19 +9,33 @@ export const Route = createFileRoute("/signin")({
 
 function SignIn() {
   const navigate = useNavigate();
-  const { setToken } = useSecureStorage();
+  const { setAuthInfo, decodeJWT } = useSecureStorage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  console.log("🔑 SignIn component loaded");
+
+  /**
+   * Complete login flow following the documented auth process:
+   * 1. POST /auth/login → get access_token
+   * 2. Decode JWT → extract userId (sub) and userRole
+   * 3. GET /auth/me → get organisationId
+   * 4. If WORKER: GET /workers → find workerId
+   * 5. Store complete auth info
+   * 6. Redirect to dashboard
+   */
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
+    console.log("🚀 Sign in attempt:", { email });
+
     try {
-      const response = await fetch("http://localhost/api/v1/auth/login", {
+      // Step 1: Login and get token
+      const loginResponse = await fetch("http://localhost/api/v1/auth/login", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -32,31 +46,100 @@ function SignIn() {
         }),
       });
 
-      const data = await response.json();
+      const loginData = await loginResponse.json();
 
-      if (!response.ok) {
-        setError(data.message || "Login failed");
+      if (!loginResponse.ok) {
+        setError(loginData.message || "Login failed");
         setLoading(false);
         return;
       }
 
-      // Store token securely
-      const token = data.access_token || data.token;
-      if (token) {
-        setToken(token);
+      const accessToken = loginData.access_token;
+
+      console.log("✅ Login successful, token received");
+
+      // Step 2: Decode JWT to get userId and userRole
+      const payload = decodeJWT(accessToken);
+      if (!payload) {
+        setError("Failed to decode token");
+        setLoading(false);
+        return;
       }
 
-      // Store user info
-      if (data.user) {
-        localStorage.setItem("user", JSON.stringify(data.user));
-        if (data.user.organizationId) {
-          localStorage.setItem("orgId", data.user.organizationId);
+      console.log("📋 JWT decoded:", { userId: payload.sub, role: payload.role });
+
+      const userId = payload.sub;
+      const userRole = payload.role || "WORKER";
+
+      // Step 3: Call /me to get user info and organisationId
+      const meResponse = await fetch("http://localhost/api/v1/auth/me", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "X-User-ID": userId,
+        },
+      });
+
+      const meData = await meResponse.json();
+
+      if (!meResponse.ok) {
+        setError("Failed to get user info");
+        setLoading(false);
+        return;
+      }
+
+      const organisationId = meData.organizationId || "default-org";
+      const userEmail = meData.email || email;
+      const userName = meData.name || email;
+
+      console.log("🏢 User org fetched:", { organisationId, userName });
+
+      let workerId: string | undefined = undefined;
+
+      // Step 4: If WORKER, fetch worker ID
+      if (userRole === "WORKER") {
+        try {
+          const workersResponse = await fetch("http://localhost/api/v1/workers", {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "X-User-ID": userId,
+              "X-Organisation-ID": organisationId,
+              "X-Role": "ADMIN", // Use ADMIN to fetch all workers
+            },
+          });
+
+          if (workersResponse.ok) {
+            const workersData = await workersResponse.json();
+            const worker = workersData.items?.find(
+              (w: any) => w.email === userEmail || w.email === email,
+            );
+            if (worker) {
+              workerId = worker.workerId || worker.id || worker._id;
+            }
+          }
+        } catch (err) {
+          console.warn("Failed to fetch worker ID:", err);
+          // Continue without workerId - some endpoints may not require it
         }
       }
 
+      // Step 5: Store complete auth info
+      setAuthInfo({
+        token: accessToken,
+        userId,
+        userRole: userRole as "ADMIN" | "WORKER",
+        organisationId,
+        workerId,
+        email: userEmail,
+        name: userName,
+      });
+
+      console.log("💾 Auth info stored, redirecting to dashboard...");
+
       setError("");
 
-      // Redirect to dashboard
+      // Step 6: Redirect to dashboard
       setTimeout(() => {
         navigate({ to: "/" });
       }, 100);
@@ -132,7 +215,7 @@ function SignIn() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="john@example.com"
+              placeholder="admin@tradeops.com"
               style={{
                 width: "100%",
                 padding: "0.75rem",
@@ -216,31 +299,23 @@ function SignIn() {
           </button>
         </form>
 
-        {/* Sign Up Link */}
+        {/* Info Box */}
         <div
           style={{
             marginTop: "1.5rem",
-            textAlign: "center",
-            paddingTop: "1.5rem",
-            borderTop: "1px solid hsl(var(--border))",
+            padding: "0.75rem",
+            backgroundColor: "hsl(var(--muted) / 0.5)",
+            borderRadius: "0.375rem",
+            fontSize: "0.75rem",
+            color: "hsl(var(--muted-foreground))",
           }}
         >
-          <p style={{ margin: 0, fontSize: "0.875rem", color: "hsl(var(--muted-foreground))" }}>
-            Don't have an account?{" "}
-            <button
-              onClick={() => navigate({ to: "/signup" })}
-              style={{
-                background: "none",
-                border: "none",
-                color: "hsl(var(--primary))",
-                cursor: "pointer",
-                fontWeight: 600,
-                fontSize: "0.875rem",
-                textDecoration: "underline",
-              }}
-            >
-              Sign Up
-            </button>
+          <p style={{ margin: "0 0 0.25rem 0", fontWeight: 500 }}>Test Accounts:</p>
+          <p style={{ margin: "0.25rem 0" }}>
+            <strong>Admin:</strong> admin@tradeops.com / AdminPass123!
+          </p>
+          <p style={{ margin: "0.25rem 0" }}>
+            <strong>Worker:</strong> worker@tradeops.com / WorkerPass123!
           </p>
         </div>
       </div>

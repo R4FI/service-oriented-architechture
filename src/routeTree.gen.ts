@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssignmentsRouteImport } from './routes/assignments'
+import { Route as AssignmentsAdminRouteImport } from './routes/assignments-admin'
 import { Route as OrganizationsRouteImport } from './routes/organizations'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SigninRouteImport } from './routes/signin'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AssignmentsRoute = AssignmentsRouteImport.update({
   id: '/assignments',
   path: '/assignments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssignmentsAdminRoute = AssignmentsAdminRouteImport.update({
+  id: '/assignments-admin',
+  path: '/assignments-admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrganizationsRoute = OrganizationsRouteImport.update({
@@ -62,6 +68,7 @@ const WorkersRoute = WorkersRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assignments': typeof AssignmentsRoute
+  '/assignments-admin': typeof AssignmentsAdminRoute
   '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
   '/signin': typeof SigninRoute
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assignments': typeof AssignmentsRoute
+  '/assignments-admin': typeof AssignmentsAdminRoute
   '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
   '/signin': typeof SigninRoute
@@ -83,6 +91,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/assignments': typeof AssignmentsRoute
+  '/assignments-admin': typeof AssignmentsAdminRoute
   '/organizations': typeof OrganizationsRoute
   '/projects': typeof ProjectsRoute
   '/signin': typeof SigninRoute
@@ -95,6 +104,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/assignments'
+    | '/assignments-admin'
     | '/organizations'
     | '/projects'
     | '/signin'
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/assignments'
+    | '/assignments-admin'
     | '/organizations'
     | '/projects'
     | '/signin'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/assignments'
+    | '/assignments-admin'
     | '/organizations'
     | '/projects'
     | '/signin'
@@ -126,6 +138,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssignmentsRoute: typeof AssignmentsRoute
+  AssignmentsAdminRoute: typeof AssignmentsAdminRoute
   OrganizationsRoute: typeof OrganizationsRoute
   ProjectsRoute: typeof ProjectsRoute
   SigninRoute: typeof SigninRoute
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/assignments'
       fullPath: '/assignments'
       preLoaderRoute: typeof AssignmentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assignments-admin': {
+      id: '/assignments-admin'
+      path: '/assignments-admin'
+      fullPath: '/assignments-admin'
+      preLoaderRoute: typeof AssignmentsAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/organizations': {
@@ -198,6 +218,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssignmentsRoute: AssignmentsRoute,
+  AssignmentsAdminRoute: AssignmentsAdminRoute,
   OrganizationsRoute: OrganizationsRoute,
   ProjectsRoute: ProjectsRoute,
   SigninRoute: SigninRoute,

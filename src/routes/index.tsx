@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader, AlertCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Stat, Pill } from "@/components/app/ui";
+import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 import {
   BarChart,
   Bar,
@@ -17,7 +19,6 @@ import {
   Tooltip,
   Legend,
   ResponsiveContainer,
-  DonutChart,
 } from "recharts";
 
 export const Route = createFileRoute("/")({
@@ -33,6 +34,10 @@ export const Route = createFileRoute("/")({
 const API_BASE = "http://localhost/api/v1/dashboard";
 
 function Dashboard() {
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
+
   const [metrics, setMetrics] = useState<any>(null);
   const [summary, setSummary] = useState<any>(null);
   const [projectStats, setProjectStats] = useState<any>(null);
@@ -50,6 +55,7 @@ function Dashboard() {
       setError(null);
 
       try {
+        const headers = getHeadersForGet();
         const [
           metricsRes,
           summaryRes,
@@ -59,13 +65,13 @@ function Dashboard() {
           tasksRes,
           workersRes,
         ] = await Promise.all([
-          fetch(`${API_BASE}/metrics`),
-          fetch(`${API_BASE}/summary`),
-          fetch(`${API_BASE}/project-stats`),
-          fetch(`${API_BASE}/work-order-stats`),
-          fetch(`${API_BASE}/revenue-overview`),
-          fetch(`${API_BASE}/current-tasks`),
-          fetch(`${API_BASE}/worker-performance`),
+          fetch(`${API_BASE}/metrics`, { headers }),
+          fetch(`${API_BASE}/summary`, { headers }),
+          fetch(`${API_BASE}/project-stats`, { headers }),
+          fetch(`${API_BASE}/work-order-stats`, { headers }),
+          fetch(`${API_BASE}/revenue-overview`, { headers }),
+          fetch(`${API_BASE}/current-tasks`, { headers }),
+          fetch(`${API_BASE}/worker-performance`, { headers }),
         ]);
 
         if (
@@ -112,8 +118,10 @@ function Dashboard() {
       }
     };
 
-    fetchAllDashboardData();
-  }, []);
+    if (authInfo) {
+      fetchAllDashboardData();
+    }
+  }, [authInfo]);
 
   if (loading) {
     return (

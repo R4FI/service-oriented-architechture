@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, X, Loader, AlertCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 
 export const Route = createFileRoute("/assignments")({
   head: () => ({
@@ -33,8 +34,9 @@ interface ListResponse {
 }
 
 function Assignments() {
-  const { getToken } = useSecureStorage();
-  const token = getToken();
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet, getHeaders } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
 
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,9 +59,7 @@ function Assignments() {
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
         const response = await fetch(url.toString(), {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: getHeadersForGet(),
         });
 
         if (!response.ok) {
@@ -76,26 +76,23 @@ function Assignments() {
       }
     };
 
-    if (token) fetchAssignments();
-  }, [page, pageSize, statusFilter, token]);
+    if (authInfo) fetchAssignments();
+  }, [page, pageSize, statusFilter, authInfo]);
 
   const handleAcceptAssignment = async (assignmentId: string) => {
     setProcessingId(assignmentId);
 
     try {
-      const response = await fetch(
-        `http://localhost/api/v1/assignments/${assignmentId}/accept`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            comment: "Assignment accepted",
-          }),
-        }
-      );
+      const response = await fetch(`http://localhost/api/v1/assignments/${assignmentId}/accept`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...getHeaders(),
+        },
+        body: JSON.stringify({
+          comment: "Assignment accepted",
+        }),
+      });
 
       if (!response.ok) {
         throw new Error("Failed to accept assignment");
@@ -104,10 +101,8 @@ function Assignments() {
       // Update assignment status
       setAssignments(
         assignments.map((a) =>
-          a.assignmentId === assignmentId
-            ? { ...a, status: "ACCEPTED" as const }
-            : a
-        )
+          a.assignmentId === assignmentId ? { ...a, status: "ACCEPTED" as const } : a,
+        ),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to accept assignment");
@@ -122,19 +117,16 @@ function Assignments() {
     setProcessingId(assignmentId);
 
     try {
-      const response = await fetch(
-        `http://localhost/api/v1/assignments/${assignmentId}/reject`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            reason: "Cannot attend",
-          }),
-        }
-      );
+      const response = await fetch(`http://localhost/api/v1/assignments/${assignmentId}/reject`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...getHeaders(),
+        },
+        body: JSON.stringify({
+          reason: "Cannot attend",
+        }),
+      });
 
       if (!response.ok) {
         throw new Error("Failed to reject assignment");
@@ -143,10 +135,8 @@ function Assignments() {
       // Update assignment status
       setAssignments(
         assignments.map((a) =>
-          a.assignmentId === assignmentId
-            ? { ...a, status: "REJECTED" as const }
-            : a
-        )
+          a.assignmentId === assignmentId ? { ...a, status: "REJECTED" as const } : a,
+        ),
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reject assignment");
@@ -172,11 +162,9 @@ function Assignments() {
     }
   };
 
-  if (!token) {
+  if (!authInfo) {
     return (
-      <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>
-        Not authenticated
-      </div>
+      <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>Not authenticated</div>
     );
   }
 
@@ -269,7 +257,9 @@ function Assignments() {
 
         {/* Loading */}
         {loading && (
-          <div style={{ textAlign: "center", padding: "2rem", color: "hsl(var(--muted-foreground))" }}>
+          <div
+            style={{ textAlign: "center", padding: "2rem", color: "hsl(var(--muted-foreground))" }}
+          >
             <Loader style={{ display: "inline", animation: "spin 1s linear infinite" }} />
             {" Loading..."}
           </div>
@@ -277,7 +267,9 @@ function Assignments() {
 
         {/* Assignments List */}
         {!loading && assignments.length === 0 && (
-          <div style={{ textAlign: "center", padding: "2rem", color: "hsl(var(--muted-foreground))" }}>
+          <div
+            style={{ textAlign: "center", padding: "2rem", color: "hsl(var(--muted-foreground))" }}
+          >
             No assignments found
           </div>
         )}
@@ -285,7 +277,9 @@ function Assignments() {
         {!loading &&
           assignments.map((assignment) => (
             <Panel key={assignment.assignmentId}>
-              <div style={{ padding: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div
+                style={{ padding: "1rem", display: "flex", flexDirection: "column", gap: "1rem" }}
+              >
                 <div
                   style={{
                     display: "flex",
@@ -297,7 +291,13 @@ function Assignments() {
                     <h3 style={{ fontWeight: 600, fontSize: "1rem", margin: "0 0 0.25rem 0" }}>
                       {assignment.workOrderTitle}
                     </h3>
-                    <p style={{ color: "hsl(var(--muted-foreground))", fontSize: "0.875rem", margin: 0 }}>
+                    <p
+                      style={{
+                        color: "hsl(var(--muted-foreground))",
+                        fontSize: "0.875rem",
+                        margin: 0,
+                      }}
+                    >
                       {assignment.projectName}
                     </p>
                   </div>
@@ -318,7 +318,13 @@ function Assignments() {
                   }}
                 >
                   <div>
-                    <p style={{ color: "hsl(var(--muted-foreground))", margin: 0, fontSize: "0.75rem" }}>
+                    <p
+                      style={{
+                        color: "hsl(var(--muted-foreground))",
+                        margin: 0,
+                        fontSize: "0.75rem",
+                      }}
+                    >
                       Planned Start
                     </p>
                     <p style={{ fontWeight: 600, margin: 0 }}>
@@ -326,10 +332,23 @@ function Assignments() {
                     </p>
                   </div>
                   <div>
-                    <p style={{ color: "hsl(var(--muted-foreground))", margin: 0, fontSize: "0.75rem" }}>
+                    <p
+                      style={{
+                        color: "hsl(var(--muted-foreground))",
+                        margin: 0,
+                        fontSize: "0.75rem",
+                      }}
+                    >
                       Assignment ID
                     </p>
-                    <p style={{ fontWeight: 600, margin: 0, fontFamily: "monospace", fontSize: "0.75rem" }}>
+                    <p
+                      style={{
+                        fontWeight: 600,
+                        margin: 0,
+                        fontFamily: "monospace",
+                        fontSize: "0.75rem",
+                      }}
+                    >
                       {assignment.assignmentId}
                     </p>
                   </div>

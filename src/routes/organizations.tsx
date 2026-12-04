@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
 import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { useApiHeaders } from "@/hooks/useApiHeaders";
 
 export const Route = createFileRoute("/organizations")({
   head: () => ({
@@ -33,10 +34,10 @@ interface ListResponse {
 }
 
 function Organizations() {
-  const { getToken } = useSecureStorage();
-  const token = getToken();
+  const { getAuthInfo } = useSecureStorage();
+  const { getHeadersForGet, getHeaders } = useApiHeaders();
+  const authInfo = useMemo(() => getAuthInfo(), []);
 
-  const [orgId, setOrgId] = useState<string>("");
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,29 +64,24 @@ function Organizations() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Get org ID from token or context
-  useEffect(() => {
-    // In production, get org ID from token claims or context
-    const id = localStorage.getItem("orgId") || "org_default";
-    setOrgId(id);
-  }, []);
-
-  // Fetch members
+  // Fetch members using organisationId from authInfo
   useEffect(() => {
     const fetchMembers = async () => {
-      if (!orgId) return;
+      if (!authInfo) return;
 
       setLoading(true);
       setError(null);
       try {
-        const url = new URL(`http://localhost/api/v1/organisations/${orgId}/members`);
+        const url = new URL(
+          `http://localhost/api/v1/organisations/${authInfo.organisationId}/members`,
+        );
         url.searchParams.append("page", page.toString());
         url.searchParams.append("pageSize", pageSize.toString());
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
         const response = await fetch(url.toString(), {
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...getHeadersForGet(),
           },
         });
 
@@ -103,22 +99,26 @@ function Organizations() {
       }
     };
 
-    if (token && orgId) fetchMembers();
-  }, [page, pageSize, statusFilter, token, orgId]);
+    if (authInfo) fetchMembers();
+  }, [page, pageSize, statusFilter, authInfo]);
 
   const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authInfo) return;
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(`http://localhost/api/v1/organisations/${orgId}/members`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+      const response = await fetch(
+        `http://localhost/api/v1/organisations/${authInfo.organisationId}/members`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...getHeaders(),
+          },
+          body: JSON.stringify(inviteData),
         },
-        body: JSON.stringify(inviteData),
-      });
+      );
 
       if (!response.ok) {
         throw new Error("Failed to invite member");
@@ -137,18 +137,18 @@ function Organizations() {
 
   const handleUpdateMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMember) return;
+    if (!selectedMember || !authInfo) return;
 
     setIsSubmitting(true);
 
     try {
       const response = await fetch(
-        `http://localhost/api/v1/organisations/${orgId}/members/${selectedMember.memberId}`,
+        `http://localhost/api/v1/organisations/${authInfo.organisationId}/members/${selectedMember.memberId}`,
         {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
           body: JSON.stringify(editData),
         },
@@ -185,16 +185,16 @@ function Organizations() {
   };
 
   const confirmDeleteMember = async () => {
-    if (!selectedMemberId) return;
+    if (!selectedMemberId || !authInfo) return;
 
     setIsSubmitting(true);
     try {
       const response = await fetch(
-        `http://localhost/api/v1/organisations/${orgId}/members/${selectedMemberId}`,
+        `http://localhost/api/v1/organisations/${authInfo.organisationId}/members/${selectedMemberId}`,
         {
           method: "DELETE",
           headers: {
-            Authorization: `Bearer ${token}`,
+            ...getHeaders(),
           },
         },
       );
@@ -242,7 +242,7 @@ function Organizations() {
     }
   };
 
-  if (!token) {
+  if (!authInfo) {
     return (
       <div style={{ padding: "2rem", textAlign: "center", color: "red" }}>Not authenticated</div>
     );
