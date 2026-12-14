@@ -1,12 +1,17 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader, AlertCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { requireRole } from "@/lib/authGuards";
+import { authFetch } from "@/lib/auth";
+import { useApiQuery } from "@/components/app/kitHooks";
+import { listWorkersForPicker } from "@/lib/tasks";
+import type { AssignmentStatus } from "@/lib/workerAssignments";
 
-export const Route = createFileRoute("/assignments-admin")({
+export const Route = createFileRoute("/_authed/assignments-admin")({
+  beforeLoad: requireRole("ADMIN"),
   head: () => ({
     meta: [
       { title: "All Assignments — TradeOps" },
@@ -23,7 +28,7 @@ interface Assignment {
   projectName: string;
   workerId: string;
   plannedStart: string;
-  status: "PENDING_ACCEPTANCE" | "ACCEPTED" | "IN_PROGRESS" | "COMPLETED";
+  status: AssignmentStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -37,9 +42,7 @@ interface ListResponse {
 }
 
 function AssignmentsAdmin() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, authInfo } = useApiHeaders();
 
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +57,10 @@ function AssignmentsAdmin() {
     startDate: "",
     endDate: "",
   });
+
+  // Workers for the filter dropdown (GET /workers), so admins pick a name instead of typing an id.
+  const workers = useApiQuery((signal) => listWorkersForPicker(signal), []);
+  const workerName = (id: string) => workers.data?.find((w) => w.workerId === id)?.name;
 
   // Fetch all assignments
   useEffect(() => {
@@ -70,7 +77,7 @@ function AssignmentsAdmin() {
         if (filters.startDate) url.searchParams.append("startDate", filters.startDate);
         if (filters.endDate) url.searchParams.append("endDate", filters.endDate);
 
-        const response = await fetch(url.toString(), {
+        const response = await authFetch(url.toString(), {
           headers: {
             ...getHeadersForGet(),
           },
@@ -101,8 +108,12 @@ function AssignmentsAdmin() {
         return "info";
       case "IN_PROGRESS":
         return "info";
+      case "AWAITING_REVIEW":
+        return "brand";
       case "COMPLETED":
         return "success";
+      case "REJECTED":
+        return "danger";
       default:
         return "muted";
     }
@@ -198,7 +209,10 @@ function AssignmentsAdmin() {
               </label>
               <select
                 value={filters.status}
-                onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                onChange={(e) => {
+                  setFilters({ ...filters, status: e.target.value });
+                  setPage(1);
+                }}
                 style={{
                   width: "100%",
                   padding: "0.5rem",
@@ -211,7 +225,10 @@ function AssignmentsAdmin() {
                 <option>PENDING_ACCEPTANCE</option>
                 <option>ACCEPTED</option>
                 <option>IN_PROGRESS</option>
+                <option value="AWAITING_REVIEW">AWAITING_REVIEW (needs review)</option>
                 <option>COMPLETED</option>
+                <option value="REJECTED">REJECTED (declined)</option>
+                <option>CANCELLED</option>
               </select>
             </div>
             <div>
@@ -223,13 +240,15 @@ function AssignmentsAdmin() {
                   fontSize: "0.875rem",
                 }}
               >
-                Worker ID
+                Worker
               </label>
-              <input
-                type="text"
-                placeholder="Filter by worker ID"
+              <select
                 value={filters.workerId}
-                onChange={(e) => setFilters({ ...filters, workerId: e.target.value })}
+                disabled={workers.loading}
+                onChange={(e) => {
+                  setFilters({ ...filters, workerId: e.target.value });
+                  setPage(1);
+                }}
                 style={{
                   width: "100%",
                   padding: "0.5rem",
@@ -237,7 +256,20 @@ function AssignmentsAdmin() {
                   borderRadius: "0.375rem",
                   boxSizing: "border-box",
                 }}
-              />
+              >
+                <option value="">
+                  {workers.loading
+                    ? "Loading workers…"
+                    : workers.error
+                      ? "Couldn't load workers"
+                      : "-- All Workers --"}
+                </option>
+                {(workers.data ?? []).map((w) => (
+                  <option key={w.workerId} value={w.workerId}>
+                    {w.name} ({w.workerId})
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
               <label
@@ -381,18 +413,23 @@ function AssignmentsAdmin() {
                         fontSize: "0.75rem",
                       }}
                     >
-                      Worker ID
+                      Worker
                     </p>
-                    <p
-                      style={{
-                        fontWeight: 600,
-                        margin: 0,
-                        fontFamily: "monospace",
-                        fontSize: "0.75rem",
-                      }}
-                    >
-                      {assignment.workerId}
+                    <p style={{ fontWeight: 600, margin: 0 }}>
+                      {workerName(assignment.workerId) ?? assignment.workerId}
                     </p>
+                    {workerName(assignment.workerId) && (
+                      <p
+                        style={{
+                          margin: 0,
+                          fontFamily: "monospace",
+                          fontSize: "0.75rem",
+                          color: "hsl(var(--muted-foreground))",
+                        }}
+                      >
+                        {assignment.workerId}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p

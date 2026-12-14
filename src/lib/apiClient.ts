@@ -1,3 +1,5 @@
+import { getSession, handleUnauthorized } from "./auth";
+
 /**
  * API Client for Structura SaaS
  * Handles all HTTP requests to http://localhost/api/v1
@@ -46,13 +48,18 @@ class APIClient {
    * Make API request
    */
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { method = "GET", headers = {}, body, tenantId = this.defaultTenantId } = options;
+    const session = getSession();
+    const {
+      method = "GET",
+      headers = {},
+      body,
+      tenantId = session?.organisationId ?? this.defaultTenantId,
+    } = options;
 
     const url = `${this.baseURL}${endpoint}`;
     const timestamp = new Date().toISOString();
 
-    // Get JWT token from cookies
-    const token = this.getTokenFromCookie();
+    const token = session?.token ?? null;
 
     const requestHeaders: Record<string, string> = {
       "Content-Type": "application/json",
@@ -86,6 +93,8 @@ class APIClient {
 
       logEntry.status = response.status;
       logEntry.responseBody = responseData;
+
+      if (response.status === 401) handleUnauthorized();
 
       if (!response.ok) {
         const errorMsg = responseData?.error?.message || `HTTP ${response.status}`;
@@ -170,16 +179,6 @@ class APIClient {
    */
   clearLogs() {
     this.requestLog = [];
-  }
-
-  /**
-   * Get JWT token from cookies
-   */
-  private getTokenFromCookie(): string | null {
-    if (typeof document === "undefined") return null;
-    const cookies = document.cookie.split("; ");
-    const tokenCookie = cookies.find((row) => row.startsWith("token="));
-    return tokenCookie ? tokenCookie.split("=")[1] : null;
   }
 
   /**

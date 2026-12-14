@@ -9,39 +9,37 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AssignmentsRouteImport } from './routes/assignments'
-import { Route as AssignmentsAdminRouteImport } from './routes/assignments-admin'
-import { Route as OrganizationsRouteImport } from './routes/organizations'
-import { Route as ProjectsRouteImport } from './routes/projects'
+import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as ChangePasswordRouteImport } from './routes/change-password'
+import { Route as RegisterOrganisationRouteImport } from './routes/register-organisation'
 import { Route as SigninRouteImport } from './routes/signin'
-import { Route as SignupRouteImport } from './routes/signup'
-import { Route as WorkOrdersRouteImport } from './routes/work-orders'
-import { Route as WorkersRouteImport } from './routes/workers'
+import { Route as VerifyOtpRouteImport } from './routes/verify-otp'
+import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
+import { Route as AuthedAssignmentsRouteImport } from './routes/_authed/assignments'
+import { Route as AuthedAssignmentsAdminRouteImport } from './routes/_authed/assignments-admin'
+import { Route as AuthedBudgetRouteImport } from './routes/_authed/budget'
+import { Route as AuthedDispatchRouteImport } from './routes/_authed/dispatch'
+import { Route as AuthedInventoryRouteImport } from './routes/_authed/inventory'
+import { Route as AuthedInventoryRequestsRouteImport } from './routes/_authed/inventory-requests'
+import { Route as AuthedMyRequestsRouteImport } from './routes/_authed/my-requests'
+import { Route as AuthedOrganizationsRouteImport } from './routes/_authed/organizations'
+import { Route as AuthedProjectsRouteImport } from './routes/_authed/projects'
+import { Route as AuthedPurchaseOrdersRouteImport } from './routes/_authed/purchase-orders'
+import { Route as AuthedWorkOrdersRouteImport } from './routes/_authed/work-orders'
+import { Route as AuthedWorkersRouteImport } from './routes/_authed/workers'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AssignmentsRoute = AssignmentsRouteImport.update({
-  id: '/assignments',
-  path: '/assignments',
+const ChangePasswordRoute = ChangePasswordRouteImport.update({
+  id: '/change-password',
+  path: '/change-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AssignmentsAdminRoute = AssignmentsAdminRouteImport.update({
-  id: '/assignments-admin',
-  path: '/assignments-admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OrganizationsRoute = OrganizationsRouteImport.update({
-  id: '/organizations',
-  path: '/organizations',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProjectsRoute = ProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
+const RegisterOrganisationRoute = RegisterOrganisationRouteImport.update({
+  id: '/register-organisation',
+  path: '/register-organisation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SigninRoute = SigninRouteImport.update({
@@ -49,139 +47,226 @@ const SigninRoute = SigninRouteImport.update({
   path: '/signin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignupRoute = SignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
+const VerifyOtpRoute = VerifyOtpRouteImport.update({
+  id: '/verify-otp',
+  path: '/verify-otp',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkOrdersRoute = WorkOrdersRouteImport.update({
+const AuthedIndexRoute = AuthedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAssignmentsRoute = AuthedAssignmentsRouteImport.update({
+  id: '/assignments',
+  path: '/assignments',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAssignmentsAdminRoute = AuthedAssignmentsAdminRouteImport.update({
+  id: '/assignments-admin',
+  path: '/assignments-admin',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedBudgetRoute = AuthedBudgetRouteImport.update({
+  id: '/budget',
+  path: '/budget',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedDispatchRoute = AuthedDispatchRouteImport.update({
+  id: '/dispatch',
+  path: '/dispatch',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInventoryRoute = AuthedInventoryRouteImport.update({
+  id: '/inventory',
+  path: '/inventory',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedInventoryRequestsRoute = AuthedInventoryRequestsRouteImport.update({
+  id: '/inventory-requests',
+  path: '/inventory-requests',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedMyRequestsRoute = AuthedMyRequestsRouteImport.update({
+  id: '/my-requests',
+  path: '/my-requests',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedOrganizationsRoute = AuthedOrganizationsRouteImport.update({
+  id: '/organizations',
+  path: '/organizations',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedProjectsRoute = AuthedProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPurchaseOrdersRoute = AuthedPurchaseOrdersRouteImport.update({
+  id: '/purchase-orders',
+  path: '/purchase-orders',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedWorkOrdersRoute = AuthedWorkOrdersRouteImport.update({
   id: '/work-orders',
   path: '/work-orders',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthedRoute,
 } as any)
-const WorkersRoute = WorkersRouteImport.update({
+const AuthedWorkersRoute = AuthedWorkersRouteImport.update({
   id: '/workers',
   path: '/workers',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthedRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/assignments': typeof AssignmentsRoute
-  '/assignments-admin': typeof AssignmentsAdminRoute
-  '/organizations': typeof OrganizationsRoute
-  '/projects': typeof ProjectsRoute
+  '/': typeof AuthedIndexRoute
+  '/change-password': typeof ChangePasswordRoute
+  '/register-organisation': typeof RegisterOrganisationRoute
   '/signin': typeof SigninRoute
-  '/signup': typeof SignupRoute
-  '/work-orders': typeof WorkOrdersRoute
-  '/workers': typeof WorkersRoute
+  '/verify-otp': typeof VerifyOtpRoute
+  '/assignments': typeof AuthedAssignmentsRoute
+  '/assignments-admin': typeof AuthedAssignmentsAdminRoute
+  '/budget': typeof AuthedBudgetRoute
+  '/dispatch': typeof AuthedDispatchRoute
+  '/inventory': typeof AuthedInventoryRoute
+  '/inventory-requests': typeof AuthedInventoryRequestsRoute
+  '/my-requests': typeof AuthedMyRequestsRoute
+  '/organizations': typeof AuthedOrganizationsRoute
+  '/projects': typeof AuthedProjectsRoute
+  '/purchase-orders': typeof AuthedPurchaseOrdersRoute
+  '/work-orders': typeof AuthedWorkOrdersRoute
+  '/workers': typeof AuthedWorkersRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/assignments': typeof AssignmentsRoute
-  '/assignments-admin': typeof AssignmentsAdminRoute
-  '/organizations': typeof OrganizationsRoute
-  '/projects': typeof ProjectsRoute
+  '/change-password': typeof ChangePasswordRoute
+  '/register-organisation': typeof RegisterOrganisationRoute
   '/signin': typeof SigninRoute
-  '/signup': typeof SignupRoute
-  '/work-orders': typeof WorkOrdersRoute
-  '/workers': typeof WorkersRoute
+  '/verify-otp': typeof VerifyOtpRoute
+  '/assignments': typeof AuthedAssignmentsRoute
+  '/assignments-admin': typeof AuthedAssignmentsAdminRoute
+  '/budget': typeof AuthedBudgetRoute
+  '/dispatch': typeof AuthedDispatchRoute
+  '/inventory': typeof AuthedInventoryRoute
+  '/inventory-requests': typeof AuthedInventoryRequestsRoute
+  '/my-requests': typeof AuthedMyRequestsRoute
+  '/organizations': typeof AuthedOrganizationsRoute
+  '/projects': typeof AuthedProjectsRoute
+  '/purchase-orders': typeof AuthedPurchaseOrdersRoute
+  '/work-orders': typeof AuthedWorkOrdersRoute
+  '/workers': typeof AuthedWorkersRoute
+  '/': typeof AuthedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/assignments': typeof AssignmentsRoute
-  '/assignments-admin': typeof AssignmentsAdminRoute
-  '/organizations': typeof OrganizationsRoute
-  '/projects': typeof ProjectsRoute
+  '/_authed': typeof AuthedRouteWithChildren
+  '/change-password': typeof ChangePasswordRoute
+  '/register-organisation': typeof RegisterOrganisationRoute
   '/signin': typeof SigninRoute
-  '/signup': typeof SignupRoute
-  '/work-orders': typeof WorkOrdersRoute
-  '/workers': typeof WorkersRoute
+  '/verify-otp': typeof VerifyOtpRoute
+  '/_authed/assignments': typeof AuthedAssignmentsRoute
+  '/_authed/assignments-admin': typeof AuthedAssignmentsAdminRoute
+  '/_authed/budget': typeof AuthedBudgetRoute
+  '/_authed/dispatch': typeof AuthedDispatchRoute
+  '/_authed/inventory': typeof AuthedInventoryRoute
+  '/_authed/inventory-requests': typeof AuthedInventoryRequestsRoute
+  '/_authed/my-requests': typeof AuthedMyRequestsRoute
+  '/_authed/organizations': typeof AuthedOrganizationsRoute
+  '/_authed/projects': typeof AuthedProjectsRoute
+  '/_authed/purchase-orders': typeof AuthedPurchaseOrdersRoute
+  '/_authed/work-orders': typeof AuthedWorkOrdersRoute
+  '/_authed/workers': typeof AuthedWorkersRoute
+  '/_authed/': typeof AuthedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/change-password'
+    | '/register-organisation'
+    | '/signin'
+    | '/verify-otp'
     | '/assignments'
     | '/assignments-admin'
+    | '/budget'
+    | '/dispatch'
+    | '/inventory'
+    | '/inventory-requests'
+    | '/my-requests'
     | '/organizations'
     | '/projects'
-    | '/signin'
-    | '/signup'
+    | '/purchase-orders'
     | '/work-orders'
     | '/workers'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
+    | '/change-password'
+    | '/register-organisation'
+    | '/signin'
+    | '/verify-otp'
     | '/assignments'
     | '/assignments-admin'
+    | '/budget'
+    | '/dispatch'
+    | '/inventory'
+    | '/inventory-requests'
+    | '/my-requests'
     | '/organizations'
     | '/projects'
-    | '/signin'
-    | '/signup'
+    | '/purchase-orders'
     | '/work-orders'
     | '/workers'
+    | '/'
   id:
     | '__root__'
-    | '/'
-    | '/assignments'
-    | '/assignments-admin'
-    | '/organizations'
-    | '/projects'
+    | '/_authed'
+    | '/change-password'
+    | '/register-organisation'
     | '/signin'
-    | '/signup'
-    | '/work-orders'
-    | '/workers'
+    | '/verify-otp'
+    | '/_authed/assignments'
+    | '/_authed/assignments-admin'
+    | '/_authed/budget'
+    | '/_authed/dispatch'
+    | '/_authed/inventory'
+    | '/_authed/inventory-requests'
+    | '/_authed/my-requests'
+    | '/_authed/organizations'
+    | '/_authed/projects'
+    | '/_authed/purchase-orders'
+    | '/_authed/work-orders'
+    | '/_authed/workers'
+    | '/_authed/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  AssignmentsRoute: typeof AssignmentsRoute
-  AssignmentsAdminRoute: typeof AssignmentsAdminRoute
-  OrganizationsRoute: typeof OrganizationsRoute
-  ProjectsRoute: typeof ProjectsRoute
+  AuthedRoute: typeof AuthedRouteWithChildren
+  ChangePasswordRoute: typeof ChangePasswordRoute
+  RegisterOrganisationRoute: typeof RegisterOrganisationRoute
   SigninRoute: typeof SigninRoute
-  SignupRoute: typeof SignupRoute
-  WorkOrdersRoute: typeof WorkOrdersRoute
-  WorkersRoute: typeof WorkersRoute
+  VerifyOtpRoute: typeof VerifyOtpRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
+    '/_authed': {
+      id: '/_authed'
+      path: ''
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/assignments': {
-      id: '/assignments'
-      path: '/assignments'
-      fullPath: '/assignments'
-      preLoaderRoute: typeof AssignmentsRouteImport
+    '/change-password': {
+      id: '/change-password'
+      path: '/change-password'
+      fullPath: '/change-password'
+      preLoaderRoute: typeof ChangePasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/assignments-admin': {
-      id: '/assignments-admin'
-      path: '/assignments-admin'
-      fullPath: '/assignments-admin'
-      preLoaderRoute: typeof AssignmentsAdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/organizations': {
-      id: '/organizations'
-      path: '/organizations'
-      fullPath: '/organizations'
-      preLoaderRoute: typeof OrganizationsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/projects': {
-      id: '/projects'
-      path: '/projects'
-      fullPath: '/projects'
-      preLoaderRoute: typeof ProjectsRouteImport
+    '/register-organisation': {
+      id: '/register-organisation'
+      path: '/register-organisation'
+      fullPath: '/register-organisation'
+      preLoaderRoute: typeof RegisterOrganisationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/signin': {
@@ -191,40 +276,148 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SigninRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/signup': {
-      id: '/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof SignupRouteImport
+    '/verify-otp': {
+      id: '/verify-otp'
+      path: '/verify-otp'
+      fullPath: '/verify-otp'
+      preLoaderRoute: typeof VerifyOtpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/work-orders': {
-      id: '/work-orders'
+    '/_authed/': {
+      id: '/_authed/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/assignments': {
+      id: '/_authed/assignments'
+      path: '/assignments'
+      fullPath: '/assignments'
+      preLoaderRoute: typeof AuthedAssignmentsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/assignments-admin': {
+      id: '/_authed/assignments-admin'
+      path: '/assignments-admin'
+      fullPath: '/assignments-admin'
+      preLoaderRoute: typeof AuthedAssignmentsAdminRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/budget': {
+      id: '/_authed/budget'
+      path: '/budget'
+      fullPath: '/budget'
+      preLoaderRoute: typeof AuthedBudgetRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/dispatch': {
+      id: '/_authed/dispatch'
+      path: '/dispatch'
+      fullPath: '/dispatch'
+      preLoaderRoute: typeof AuthedDispatchRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/inventory': {
+      id: '/_authed/inventory'
+      path: '/inventory'
+      fullPath: '/inventory'
+      preLoaderRoute: typeof AuthedInventoryRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/inventory-requests': {
+      id: '/_authed/inventory-requests'
+      path: '/inventory-requests'
+      fullPath: '/inventory-requests'
+      preLoaderRoute: typeof AuthedInventoryRequestsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/my-requests': {
+      id: '/_authed/my-requests'
+      path: '/my-requests'
+      fullPath: '/my-requests'
+      preLoaderRoute: typeof AuthedMyRequestsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/organizations': {
+      id: '/_authed/organizations'
+      path: '/organizations'
+      fullPath: '/organizations'
+      preLoaderRoute: typeof AuthedOrganizationsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/projects': {
+      id: '/_authed/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AuthedProjectsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/purchase-orders': {
+      id: '/_authed/purchase-orders'
+      path: '/purchase-orders'
+      fullPath: '/purchase-orders'
+      preLoaderRoute: typeof AuthedPurchaseOrdersRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/work-orders': {
+      id: '/_authed/work-orders'
       path: '/work-orders'
       fullPath: '/work-orders'
-      preLoaderRoute: typeof WorkOrdersRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthedWorkOrdersRouteImport
+      parentRoute: typeof AuthedRoute
     }
-    '/workers': {
-      id: '/workers'
+    '/_authed/workers': {
+      id: '/_authed/workers'
       path: '/workers'
       fullPath: '/workers'
-      preLoaderRoute: typeof WorkersRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthedWorkersRouteImport
+      parentRoute: typeof AuthedRoute
     }
   }
 }
 
+interface AuthedRouteChildren {
+  AuthedAssignmentsRoute: typeof AuthedAssignmentsRoute
+  AuthedAssignmentsAdminRoute: typeof AuthedAssignmentsAdminRoute
+  AuthedBudgetRoute: typeof AuthedBudgetRoute
+  AuthedDispatchRoute: typeof AuthedDispatchRoute
+  AuthedInventoryRoute: typeof AuthedInventoryRoute
+  AuthedInventoryRequestsRoute: typeof AuthedInventoryRequestsRoute
+  AuthedMyRequestsRoute: typeof AuthedMyRequestsRoute
+  AuthedOrganizationsRoute: typeof AuthedOrganizationsRoute
+  AuthedProjectsRoute: typeof AuthedProjectsRoute
+  AuthedPurchaseOrdersRoute: typeof AuthedPurchaseOrdersRoute
+  AuthedWorkOrdersRoute: typeof AuthedWorkOrdersRoute
+  AuthedWorkersRoute: typeof AuthedWorkersRoute
+  AuthedIndexRoute: typeof AuthedIndexRoute
+}
+
+const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAssignmentsRoute: AuthedAssignmentsRoute,
+  AuthedAssignmentsAdminRoute: AuthedAssignmentsAdminRoute,
+  AuthedBudgetRoute: AuthedBudgetRoute,
+  AuthedDispatchRoute: AuthedDispatchRoute,
+  AuthedInventoryRoute: AuthedInventoryRoute,
+  AuthedInventoryRequestsRoute: AuthedInventoryRequestsRoute,
+  AuthedMyRequestsRoute: AuthedMyRequestsRoute,
+  AuthedOrganizationsRoute: AuthedOrganizationsRoute,
+  AuthedProjectsRoute: AuthedProjectsRoute,
+  AuthedPurchaseOrdersRoute: AuthedPurchaseOrdersRoute,
+  AuthedWorkOrdersRoute: AuthedWorkOrdersRoute,
+  AuthedWorkersRoute: AuthedWorkersRoute,
+  AuthedIndexRoute: AuthedIndexRoute,
+}
+
+const AuthedRouteWithChildren =
+  AuthedRoute._addFileChildren(AuthedRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  AssignmentsRoute: AssignmentsRoute,
-  AssignmentsAdminRoute: AssignmentsAdminRoute,
-  OrganizationsRoute: OrganizationsRoute,
-  ProjectsRoute: ProjectsRoute,
+  AuthedRoute: AuthedRouteWithChildren,
+  ChangePasswordRoute: ChangePasswordRoute,
+  RegisterOrganisationRoute: RegisterOrganisationRoute,
   SigninRoute: SigninRoute,
-  SignupRoute: SignupRoute,
-  WorkOrdersRoute: WorkOrdersRoute,
-  WorkersRoute: WorkersRoute,
+  VerifyOtpRoute: VerifyOtpRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

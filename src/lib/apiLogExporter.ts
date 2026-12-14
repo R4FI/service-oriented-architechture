@@ -133,7 +133,8 @@ export function getApiLogsSummary() {
 
   const errorsByEndpoint: Record<string, number> = {};
   const errorsByStatus: Record<number, number> = {};
-  const successRate = logs.length > 0 ? ((logs.length - errorLogs.length) / logs.length) * 100 : 100;
+  const successRate =
+    logs.length > 0 ? ((logs.length - errorLogs.length) / logs.length) * 100 : 100;
 
   errorLogs.forEach((log) => {
     errorsByEndpoint[log.endpoint] = (errorsByEndpoint[log.endpoint] || 0) + 1;

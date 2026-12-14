@@ -1,13 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { authFetch } from "@/lib/auth";
+import { requireRole } from "@/lib/authGuards";
 
-export const Route = createFileRoute("/workers")({
+export const Route = createFileRoute("/_authed/workers")({
+  beforeLoad: requireRole("ADMIN"),
   head: () => ({
     meta: [{ title: "Workers — TradeOps" }, { name: "description", content: "Manage workers" }],
   }),
@@ -51,10 +53,16 @@ interface AvailabilityListResponse {
   totalPages: number;
 }
 
+const inputStyle = {
+  width: "100%",
+  padding: "0.5rem",
+  border: "1px solid hsl(var(--border))",
+  borderRadius: "0.375rem",
+  boxSizing: "border-box",
+} as const;
+
 function Workers() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet, getHeaders } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, getHeaders, authInfo } = useApiHeaders();
   const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -71,14 +79,17 @@ function Workers() {
   const [selectedWorker, setSelectedWorker] = useState<Worker | null>(null);
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    skills: "",
-    status: "ACTIVE",
-    role: "WORKER",
-  });
+  const emptyForm = { firstName: "", lastName: "", email: "", phone: "", skills: "" };
+  const [formData, setFormData] = useState(emptyForm);
+  const [createError, setCreateError] = useState<string | null>(null);
+  // The backend returns the generated password once; it is only kept in memory until the
+  // admin closes the dialog.
+  const [createdCredentials, setCreatedCredentials] = useState<{
+    email: string;
+    password: string;
+    emailed: boolean;
+  } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [editData, setEditData] = useState({
     name: "",
@@ -101,7 +112,7 @@ function Workers() {
         url.searchParams.append("pageSize", pageSize.toString());
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
-        const response = await fetch(url.toString(), {
+        const response = await authFetch(url.toString(), {
           headers: getHeadersForGet(),
         });
 
@@ -120,45 +131,64 @@ function Workers() {
     };
 
     if (authInfo) fetchWorkers();
-  }, [page, pageSize, statusFilter, authInfo]);
+  }, [page, pageSize, statusFilter, authInfo, reloadKey]);
 
+  const closeCreateModal = () => {
+    setShowCreateModal(false);
+    setCreatedCredentials(null);
+    setCreateError(null);
+    setFormData(emptyForm);
+  };
+
+  /**
+   * Workers can no longer self-register. POST /workers/with-user creates the login account
+   * (user-service) AND the worker profile (procurement service) and links them by userId.
+   * Calling /auth/admin/create-worker alone only creates the login, so the worker never shows
+   * up in GET /workers and gets "No worker profile is linked to your account" after sign-in.
+   * The worker must still verify an OTP and change the temporary password on first login.
+   */
   const handleCreateWorker = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authInfo) return;
     setIsSubmitting(true);
+    setCreateError(null);
 
     try {
-      const payload = {
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        skills: formData.skills.split(",").map((s) => s.trim()),
-        status: formData.status,
-        role: formData.role,
+      const body: Record<string, unknown> = {
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim(),
+        skills: formData.skills
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
       };
+      if (formData.phone.trim()) body["phone"] = formData.phone.trim();
 
-      const response = await fetch("http://localhost/api/v1/workers", {
+      const response = await authFetch("http://localhost/api/v1/workers/with-user", {
         method: "POST",
         headers: getHeaders(),
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       });
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error("Failed to create worker");
+        const message = Array.isArray(data.message) ? data.message.join("\n") : data.message;
+        throw new Error(
+          data.errorCode === "EMAIL_ALREADY_REGISTERED" || /already exists/i.test(message ?? "")
+            ? "An account with this email already exists."
+            : message || `Failed to create worker (${response.status})`,
+        );
       }
 
-      const newWorker: Worker = await response.json();
-      setWorkers([newWorker, ...workers]);
-      setShowCreateModal(false);
-      setFormData({
-        name: "",
-        email: "",
-        phone: "",
-        skills: "",
-        status: "ACTIVE",
-        role: "WORKER",
+      setCreatedCredentials({
+        email: data.userAccount?.email ?? data.worker?.email ?? formData.email,
+        password: data.userAccount?.temporaryPassword ?? "",
+        emailed: Boolean(data.userAccount?.credentialsEmailSent),
       });
+      setReloadKey((k) => k + 1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create worker");
+      setCreateError(err instanceof Error ? err.message : "Failed to create worker");
     } finally {
       setIsSubmitting(false);
     }
@@ -179,11 +209,14 @@ function Workers() {
         role: editData.role,
       };
 
-      const response = await fetch(`http://localhost/api/v1/workers/${selectedWorker.workerId}`, {
-        method: "PATCH",
-        headers: getHeaders(),
-        body: JSON.stringify(payload),
-      });
+      const response = await authFetch(
+        `http://localhost/api/v1/workers/${selectedWorker.workerId}`,
+        {
+          method: "PATCH",
+          headers: getHeaders(),
+          body: JSON.stringify(payload),
+        },
+      );
 
       if (!response.ok) {
         throw new Error("Failed to update worker");
@@ -210,7 +243,7 @@ function Workers() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(`http://localhost/api/v1/workers/${selectedWorkerId}`, {
+      const response = await authFetch(`http://localhost/api/v1/workers/${selectedWorkerId}`, {
         method: "DELETE",
         headers: getHeaders(),
       });
@@ -564,161 +597,166 @@ function Workers() {
       </div>
 
       {/* Create Worker Modal */}
-      <Modal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        title="Add New Worker"
-      >
-        <form
-          onSubmit={handleCreateWorker}
-          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
-        >
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Name
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Phone
-            </label>
-            <input
-              type="tel"
-              required
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Skills (comma-separated)
-            </label>
-            <input
-              type="text"
-              required
-              value={formData.skills}
-              onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
-              placeholder="e.g., plumbing, hvac, electrical"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Status
-            </label>
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            >
-              <option>ACTIVE</option>
-              <option>INACTIVE</option>
-              <option>ON_LEAVE</option>
-            </select>
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Role
-            </label>
-            <select
-              value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            >
-              <option>WORKER</option>
-              <option>ADMIN</option>
-            </select>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
+      <Modal isOpen={showCreateModal} onClose={closeCreateModal} title="Add New Worker">
+        {createdCredentials ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+            <p style={{ margin: 0, fontSize: "0.875rem" }}>
+              Worker account and profile created for <strong>{createdCredentials.email}</strong>.{" "}
+              {createdCredentials.emailed
+                ? "The login details were also emailed to the worker. "
+                : "The login email could not be sent, so share this temporary password securely. "}
+              <strong>It will not be shown again.</strong> They will verify an emailed code and set
+              a new password on first sign-in.
+            </p>
+            {createdCredentials.password && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  padding: "0.75rem",
+                  borderRadius: "0.375rem",
+                  backgroundColor: "hsl(var(--muted))",
+                  fontFamily: "monospace",
+                  fontSize: "1rem",
+                }}
+              >
+                <span style={{ flex: 1, userSelect: "all" }}>{createdCredentials.password}</span>
+                <button
+                  type="button"
+                  onClick={() => navigator.clipboard?.writeText(createdCredentials.password)}
+                  style={{
+                    padding: "0.25rem 0.5rem",
+                    border: "1px solid hsl(var(--border))",
+                    borderRadius: "0.375rem",
+                    background: "transparent",
+                    cursor: "pointer",
+                  }}
+                >
+                  Copy
+                </button>
+              </div>
+            )}
             <button
-              type="submit"
-              disabled={isSubmitting}
+              type="button"
+              onClick={closeCreateModal}
               style={{
-                flex: 1,
                 padding: "0.5rem",
                 backgroundColor: "hsl(var(--primary))",
                 color: "hsl(var(--primary-foreground))",
                 border: "none",
                 borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? "Creating..." : "Add Worker"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(false)}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
                 cursor: "pointer",
               }}
             >
-              Cancel
+              Done
             </button>
           </div>
-        </form>
+        ) : (
+          <form
+            onSubmit={handleCreateWorker}
+            style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
+          >
+            <div>
+              <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+                First name
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.firstName}
+                onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+                Last name
+              </label>
+              <input
+                type="text"
+                required
+                value={formData.lastName}
+                onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+                Phone <span style={{ fontWeight: 400, opacity: 0.7 }}>(optional)</span>
+              </label>
+              <input
+                type="tel"
+                maxLength={30}
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
+                Skills <span style={{ fontWeight: 400, opacity: 0.7 }}>(comma separated)</span>
+              </label>
+              <input
+                type="text"
+                placeholder="ELECTRICAL_INSTALLATION, SITE_SAFETY"
+                value={formData.skills}
+                onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
+                style={inputStyle}
+              />
+            </div>
+            {createError && (
+              <p style={{ margin: 0, fontSize: "0.875rem", color: "hsl(var(--danger))" }}>
+                {createError}
+              </p>
+            )}
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                style={{
+                  flex: 1,
+                  padding: "0.5rem",
+                  backgroundColor: "hsl(var(--primary))",
+                  color: "hsl(var(--primary-foreground))",
+                  border: "none",
+                  borderRadius: "0.375rem",
+                  cursor: isSubmitting ? "not-allowed" : "pointer",
+                  opacity: isSubmitting ? 0.6 : 1,
+                }}
+              >
+                {isSubmitting ? "Creating..." : "Create account"}
+              </button>
+              <button
+                type="button"
+                onClick={closeCreateModal}
+                style={{
+                  flex: 1,
+                  padding: "0.5rem",
+                  backgroundColor: "hsl(var(--muted))",
+                  color: "hsl(var(--foreground))",
+                  border: "none",
+                  borderRadius: "0.375rem",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
 
       {/* Edit Worker Modal */}

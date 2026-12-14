@@ -1,5 +1,4 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect } from "react";
 import {
   Outlet,
   Link,
@@ -7,12 +6,8 @@ import {
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 
 import "../styles.css";
-import { AppShell } from "../components/app/AppShell";
-
-console.log("🎨 CSS should be imported from:", new URL("../styles.css", import.meta.url).href);
 
 function NotFoundComponent() {
   return (
@@ -79,43 +74,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  const router = useRouter();
-  const { getAuthInfo } = useSecureStorage();
-  const currentPath = router.state.location.pathname;
 
-  // Check if on auth pages (signin/signup)
-  const isAuthPage = currentPath === "/signin" || currentPath === "/signup";
-
-  useEffect(() => {
-    // Don't redirect from auth pages
-    if (isAuthPage) {
-      return;
-    }
-
-    // Check for valid auth info using useSecureStorage
-    const authInfo = getAuthInfo();
-
-    if (!authInfo) {
-      // No auth info, redirect to signin
-      // Use setTimeout to avoid redirect loop during initial render
-      const timer = setTimeout(() => {
-        router.navigate({ to: "/signin" });
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [router, isAuthPage, getAuthInfo]);
-
+  // Auth guarding lives in the `_authed` layout route (beforeLoad), not here.
   return (
     <QueryClientProvider client={queryClient}>
-      {isAuthPage ? (
-        // Auth pages - no AppShell
-        <Outlet />
-      ) : (
-        // Other pages - with AppShell
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      )}
+      <Outlet />
     </QueryClientProvider>
   );
 }

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, MoreHorizontal, X, LogOut } from "lucide-react";
 import { navGroups } from "./nav";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { logout, useSession } from "@/lib/auth";
 
 interface AppSidebarProps {
   open: boolean;
@@ -12,12 +12,12 @@ interface AppSidebarProps {
 export function AppSidebar({ open, onClose }: AppSidebarProps) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const { getAuthInfo, clearAll } = useSecureStorage();
-  const authInfo = getAuthInfo();
+  const authInfo = useSession();
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     Navigation: true,
     Resources: true,
+    Operations: true,
   });
   const [isDesktop, setIsDesktop] = useState(
     typeof window !== "undefined" && window.innerWidth >= 1024,
@@ -42,37 +42,12 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
     }
   }, [authInfo]);
 
-  const handleSignOut = async () => {
+  const handleSignOut = () => {
     setIsSigningOut(true);
-    const token = authInfo?.token;
-
-    try {
-      // Call sign-out endpoint if token exists
-      if (token) {
-        await fetch("http://localhost/api/v1/auth/signout", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-            "X-User-ID": authInfo.userId,
-          },
-        });
-      }
-    } catch (error) {
-      console.error("Sign out request failed:", error);
-    } finally {
-      // Clear all stored data regardless of API response
-      clearAll();
-      setIsSigningOut(false);
-
-      // Close sidebar if on mobile
-      if (!isDesktop) {
-        onClose();
-      }
-
-      // Redirect to signin
-      navigate({ to: "/signin" });
-    }
+    // Clears every auth key locally and revokes the token server-side in the background.
+    logout();
+    if (!isDesktop) onClose();
+    void navigate({ to: "/signin", replace: true });
   };
 
   const getLinkStyle = (to: string) => ({
@@ -273,35 +248,37 @@ export function AppSidebar({ open, onClose }: AppSidebarProps) {
                     paddingLeft: "0.375rem",
                   }}
                 >
-                  {g.items.map((i) => (
-                    <Link
-                      key={i.to}
-                      to={i.to}
-                      style={getLinkStyle(i.to) as React.CSSProperties}
-                      onClick={() => {
-                        if (!isDesktop) onClose();
-                      }}
-                      onMouseEnter={(e) => {
-                        if (path !== i.to) {
-                          (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
-                            "hsl(var(--sidebar-accent) / 0.7)";
-                          (e.currentTarget as HTMLAnchorElement).style.color =
-                            "hsl(var(--sidebar-accent-foreground))";
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (path !== i.to) {
-                          (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
-                            "transparent";
-                          (e.currentTarget as HTMLAnchorElement).style.color =
-                            "hsl(var(--sidebar-foreground) / 0.8)";
-                        }
-                      }}
-                    >
-                      <i.icon style={{ width: "1rem", height: "1rem", flexShrink: 0 }} />
-                      <span style={{ flex: 1, whiteSpace: "nowrap" }}>{i.title}</span>
-                    </Link>
-                  ))}
+                  {g.items
+                    .filter((i) => !i.roles || (authInfo && i.roles.includes(authInfo.userRole)))
+                    .map((i) => (
+                      <Link
+                        key={i.to}
+                        to={i.to}
+                        style={getLinkStyle(i.to) as React.CSSProperties}
+                        onClick={() => {
+                          if (!isDesktop) onClose();
+                        }}
+                        onMouseEnter={(e) => {
+                          if (path !== i.to) {
+                            (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
+                              "hsl(var(--sidebar-accent) / 0.7)";
+                            (e.currentTarget as HTMLAnchorElement).style.color =
+                              "hsl(var(--sidebar-accent-foreground))";
+                          }
+                        }}
+                        onMouseLeave={(e) => {
+                          if (path !== i.to) {
+                            (e.currentTarget as HTMLAnchorElement).style.backgroundColor =
+                              "transparent";
+                            (e.currentTarget as HTMLAnchorElement).style.color =
+                              "hsl(var(--sidebar-foreground) / 0.8)";
+                          }
+                        }}
+                      >
+                        <i.icon style={{ width: "1rem", height: "1rem", flexShrink: 0 }} />
+                        <span style={{ flex: 1, whiteSpace: "nowrap" }}>{i.title}</span>
+                      </Link>
+                    ))}
                 </div>
               )}
             </div>

@@ -1,153 +1,59 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { createFileRoute } from "@tanstack/react-router";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
+import { Link, createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { getAuthState, login, safeRedirect } from "@/lib/auth";
+
+type SignInSearch = {
+  redirect?: string;
+  reason?: "expired" | "password-changed";
+};
 
 export const Route = createFileRoute("/signin")({
+  validateSearch: (search: Record<string, unknown>): SignInSearch => {
+    const out: SignInSearch = {};
+    if (typeof search["redirect"] === "string") out.redirect = safeRedirect(search["redirect"]);
+    if (search["reason"] === "expired" || search["reason"] === "password-changed") {
+      out.reason = search["reason"];
+    }
+    return out;
+  },
+  // Already signed in: skip the form and go where they were headed.
+  beforeLoad: ({ search }) => {
+    if (getAuthState().status === "authenticated") {
+      throw redirect({ href: safeRedirect(search.redirect) });
+    }
+  },
   component: SignIn,
 });
 
+const NOTICES: Record<NonNullable<SignInSearch["reason"]>, string> = {
+  expired: "Your session expired. Please sign in again.",
+  "password-changed": "Password changed. Sign in with your new password.",
+};
+
 function SignIn() {
   const navigate = useNavigate();
-  const { setAuthInfo, decodeJWT } = useSecureStorage();
+  const search: SignInSearch = Route.useSearch();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  console.log("🔑 SignIn component loaded");
-
-  /**
-   * Complete login flow following the documented auth process:
-   * 1. POST /auth/login → get access_token
-   * 2. Decode JWT → extract userId (sub) and userRole
-   * 3. GET /auth/me → get organisationId
-   * 4. If WORKER: GET /workers → find workerId
-   * 5. Store complete auth info
-   * 6. Redirect to dashboard
-   */
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
-
-    console.log("🚀 Sign in attempt:", { email });
-
     try {
-      // Step 1: Login and get token
-      const loginResponse = await fetch("http://localhost/api/v1/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
-      });
-
-      const loginData = await loginResponse.json();
-
-      if (!loginResponse.ok) {
-        setError(loginData.message || "Login failed");
-        setLoading(false);
-        return;
-      }
-
-      const accessToken = loginData.access_token;
-
-      console.log("✅ Login successful, token received");
-
-      // Step 2: Decode JWT to get userId and userRole
-      const payload = decodeJWT(accessToken);
-      if (!payload) {
-        setError("Failed to decode token");
-        setLoading(false);
-        return;
-      }
-
-      console.log("📋 JWT decoded:", { userId: payload.sub, role: payload.role });
-
-      const userId = payload.sub;
-      const userRole = payload.role || "WORKER";
-
-      // Step 3: Call /me to get user info and organisationId
-      const meResponse = await fetch("http://localhost/api/v1/auth/me", {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "X-User-ID": userId,
-        },
-      });
-
-      const meData = await meResponse.json();
-
-      if (!meResponse.ok) {
-        setError("Failed to get user info");
-        setLoading(false);
-        return;
-      }
-
-      const organisationId = meData.organizationId || "default-org";
-      const userEmail = meData.email || email;
-      const userName = meData.name || email;
-
-      console.log("🏢 User org fetched:", { organisationId, userName });
-
-      let workerId: string | undefined = undefined;
-
-      // Step 4: If WORKER, fetch worker ID
-      if (userRole === "WORKER") {
-        try {
-          const workersResponse = await fetch("http://localhost/api/v1/workers", {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              "X-User-ID": userId,
-              "X-Organisation-ID": organisationId,
-              "X-Role": "ADMIN", // Use ADMIN to fetch all workers
-            },
-          });
-
-          if (workersResponse.ok) {
-            const workersData = await workersResponse.json();
-            const worker = workersData.items?.find(
-              (w: any) => w.email === userEmail || w.email === email,
-            );
-            if (worker) {
-              workerId = worker.workerId || worker.id || worker._id;
-            }
-          }
-        } catch (err) {
-          console.warn("Failed to fetch worker ID:", err);
-          // Continue without workerId - some endpoints may not require it
-        }
-      }
-
-      // Step 5: Store complete auth info
-      setAuthInfo({
-        token: accessToken,
-        userId,
-        userRole: userRole as "ADMIN" | "WORKER",
-        organisationId,
-        workerId,
-        email: userEmail,
-        name: userName,
-      });
-
-      console.log("💾 Auth info stored, redirecting to dashboard...");
-
-      setError("");
-
-      // Step 6: Redirect to dashboard
-      setTimeout(() => {
-        navigate({ to: "/" });
-      }, 100);
+      // login() stores state and tells us the next step: /verify-otp, /change-password,
+      // or the page the user originally asked for.
+      const next = await login(email.trim(), password, search.redirect ?? "/");
+      await navigate({ href: next, replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      setError(err instanceof Error ? err.message : "Sign in failed");
       setLoading(false);
     }
   };
+
+  const notice = search.reason ? NOTICES[search.reason] : null;
 
   return (
     <div
@@ -262,6 +168,21 @@ function SignIn() {
             />
           </div>
 
+          {notice && !error && (
+            <div
+              role="status"
+              style={{
+                padding: "0.75rem",
+                backgroundColor: "hsl(var(--muted) / 0.5)",
+                border: "1px solid hsl(var(--border))",
+                borderRadius: "0.5rem",
+                fontSize: "0.875rem",
+              }}
+            >
+              {notice}
+            </div>
+          )}
+
           {/* Error Message */}
           {error && (
             <div
@@ -299,25 +220,33 @@ function SignIn() {
           </button>
         </form>
 
-        {/* Info Box */}
-        <div
+        <p
           style={{
             marginTop: "1.5rem",
-            padding: "0.75rem",
-            backgroundColor: "hsl(var(--muted) / 0.5)",
-            borderRadius: "0.375rem",
             fontSize: "0.75rem",
             color: "hsl(var(--muted-foreground))",
+            textAlign: "center",
           }}
         >
-          <p style={{ margin: "0 0 0.25rem 0", fontWeight: 500 }}>Test Accounts:</p>
-          <p style={{ margin: "0.25rem 0" }}>
-            <strong>Admin:</strong> admin@tradeops.com / AdminPass123!
-          </p>
-          <p style={{ margin: "0.25rem 0" }}>
-            <strong>Worker:</strong> worker@tradeops.com / WorkerPass123!
-          </p>
-        </div>
+          Accounts are created by your administrator. New workers sign in with the temporary
+          password they were given.
+        </p>
+        <p
+          style={{
+            marginTop: "0.75rem",
+            fontSize: "0.75rem",
+            color: "hsl(var(--muted-foreground))",
+            textAlign: "center",
+          }}
+        >
+          New company?{" "}
+          <Link
+            to="/register-organisation"
+            style={{ color: "hsl(var(--primary))", textDecoration: "none", fontWeight: 500 }}
+          >
+            Register your organisation
+          </Link>
+        </p>
       </div>
     </div>
   );

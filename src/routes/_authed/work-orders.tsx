@@ -1,13 +1,28 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
+import { Plus, Loader, AlertCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { authFetch } from "@/lib/auth";
+import { isTaskAssignable, isTaskClosed, listWorkersForPicker } from "@/lib/tasks";
+import { Banner } from "@/components/app/kit";
+import { useApiQuery } from "@/components/app/kitHooks";
+import {
+  AdminCompleteDialog,
+  CancelAssignmentDialog,
+  DeleteWorkOrderDialog,
+  HistoryDialog,
+  ReviewDialog,
+  StatusDialog,
+  WorkOrderActions,
+  WorkOrderLifecycleInfo,
+  type WorkOrderDialog,
+} from "@/components/app/workOrderActions";
+import { deleteSummaryText, type WorkOrderView } from "@/lib/workOrders";
 
-export const Route = createFileRoute("/work-orders")({
+export const Route = createFileRoute("/_authed/work-orders")({
   head: () => ({
     meta: [
       { title: "Work Orders — TradeOps" },
@@ -23,15 +38,8 @@ interface Project {
   status: string;
 }
 
-interface WorkOrder {
-  workOrderId: string;
-  projectId: string;
-  title: string;
-  priority: "LOW" | "MEDIUM" | "HIGH";
-  status: "OPEN" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
-  dueAt: string;
-  requiredSkills: string[];
-}
+/** GET /work-orders item, including the lifecycle fields (submission, review, outcome). */
+type WorkOrder = WorkOrderView;
 
 interface ListResponse {
   items: WorkOrder[];
@@ -50,9 +58,7 @@ interface ProjectListResponse {
 }
 
 function WorkOrders() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet, getHeaders } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, getHeaders, authInfo } = useApiHeaders();
   const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([]);
@@ -67,13 +73,28 @@ function WorkOrders() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showStatusModal, setShowStatusModal] = useState(false);
-  const [showCompleteModal, setShowCompleteModal] = useState(false);
-  const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [availableWorkers, setAvailableWorkers] = useState<AvailableWorker[]>([]);
   const [selectedWorkOrder, setSelectedWorkOrder] = useState<WorkOrder | null>(null);
-  const [selectedWorkOrderId, setSelectedWorkOrderId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<{ kind: WorkOrderDialog; workOrder: WorkOrder } | null>(
+    null,
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((k) => k + 1);
+
+  // Names for "Assigned to …" / "Declined by …" (GET /workers is admin-only).
+  const pickerWorkers = useApiQuery(
+    (signal) => (isAdmin ? listWorkersForPicker(signal) : Promise.resolve([])),
+    [isAdmin],
+  );
+  const workerName = (id: string) => pickerWorkers.data?.find((w) => w.workerId === id)?.name ?? id;
+
+  const finishDialog = (message: string) => {
+    setDialog(null);
+    setNotice(message);
+    setError(null);
+    reload();
+  };
 
   interface AvailableWorker {
     workerId: string;
@@ -97,23 +118,6 @@ function WorkOrders() {
     plannedStart: "",
   });
 
-  const [statusData, setStatusData] = useState({
-    status: "IN_PROGRESS",
-    reason: "",
-    expectedVersion: 1,
-  });
-
-  const [completeData, setCompleteData] = useState({
-    completionNotes: "",
-    evidenceRefs: "",
-  });
-
-  const [updateData, setUpdateData] = useState({
-    status: "IN_PROGRESS",
-    note: "",
-    evidenceRefs: "",
-  });
-
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Fetch work orders
@@ -128,7 +132,7 @@ function WorkOrders() {
         if (statusFilter) url.searchParams.append("status", statusFilter);
         if (priorityFilter) url.searchParams.append("priority", priorityFilter);
 
-        const response = await fetch(url.toString(), {
+        const response = await authFetch(url.toString(), {
           headers: {
             ...getHeaders(),
           },
@@ -149,13 +153,13 @@ function WorkOrders() {
     };
 
     if (authInfo) fetchWorkOrders();
-  }, [page, pageSize, statusFilter, priorityFilter, authInfo]);
+  }, [page, pageSize, statusFilter, priorityFilter, authInfo, reloadKey]);
 
   // Fetch projects for dropdown
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        const response = await fetch("http://localhost/api/v1/projects?pageSize=100", {
+        const response = await authFetch("http://localhost/api/v1/projects?pageSize=100", {
           headers: {
             ...getHeaders(),
           },
@@ -181,11 +185,14 @@ function WorkOrders() {
   useEffect(() => {
     const fetchAvailableWorkers = async () => {
       try {
-        const response = await fetch("http://localhost/api/v1/workers?pageSize=100&status=ACTIVE", {
-          headers: {
-            ...getHeaders(),
+        const response = await authFetch(
+          "http://localhost/api/v1/workers?pageSize=100&status=ACTIVE",
+          {
+            headers: {
+              ...getHeaders(),
+            },
           },
-        });
+        );
 
         if (!response.ok) {
           throw new Error("Failed to fetch available workers");
@@ -217,7 +224,7 @@ function WorkOrders() {
         requiredSkills: formData.requiredSkills.split(",").map((s) => s.trim()),
       };
 
-      const response = await fetch("http://localhost/api/v1/work-orders", {
+      const response = await authFetch("http://localhost/api/v1/work-orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -250,6 +257,11 @@ function WorkOrders() {
   const handleAssignWorkOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedWorkOrder) return;
+    if (!isTaskAssignable(selectedWorkOrder.status, selectedWorkOrder.dispatchedWorkerId)) {
+      setError("This work order can't be assigned right now.");
+      setShowAssignModal(false);
+      return;
+    }
 
     setIsSubmitting(true);
 
@@ -259,7 +271,7 @@ function WorkOrders() {
         plannedStart: assignData.plannedStart,
       };
 
-      const response = await fetch(
+      const response = await authFetch(
         `http://localhost/api/v1/work-orders/${selectedWorkOrder.workOrderId}/assignments`,
         {
           method: "POST",
@@ -272,177 +284,23 @@ function WorkOrders() {
       );
 
       if (!response.ok) {
-        throw new Error("Failed to assign work order");
+        const body = await response.json().catch(() => ({}));
+        if (response.status === 409) {
+          throw new Error(
+            "Already assigned: this work order has an open assignment. Cancel that assignment first to assign someone else.",
+          );
+        }
+        const message = Array.isArray(body.message) ? body.message.join("\n") : body.message;
+        throw new Error(message || "Failed to assign work order");
       }
 
       setShowAssignModal(false);
       setAssignData({ workerId: "", plannedStart: "" });
       setSelectedWorkOrder(null);
-      // Refresh list
-      setPage(1);
+      setNotice("Work order assigned. The worker has to accept it.");
+      reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to assign work order");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleDeleteWorkOrder = async (workOrderId: string) => {
-    setSelectedWorkOrderId(workOrderId);
-    setShowDeleteModal(true);
-  };
-
-  const confirmDeleteWorkOrder = async () => {
-    if (!selectedWorkOrderId) return;
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`http://localhost/api/v1/work-orders/${selectedWorkOrderId}`, {
-        method: "DELETE",
-        headers: {
-          ...getHeaders(),
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete work order");
-      }
-
-      setWorkOrders(workOrders.filter((wo) => wo.workOrderId !== selectedWorkOrderId));
-      setShowDeleteModal(false);
-      setSelectedWorkOrderId(null);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete work order");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleUpdateStatus = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWorkOrder) return;
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(
-        `http://localhost/api/v1/work-orders/${selectedWorkOrder.workOrderId}/status`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            ...getHeaders(),
-          },
-          body: JSON.stringify(statusData),
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to update work order status");
-      }
-
-      setWorkOrders(
-        workOrders.map((wo) =>
-          wo.workOrderId === selectedWorkOrder.workOrderId
-            ? { ...wo, status: statusData.status as WorkOrder["status"] }
-            : wo,
-        ),
-      );
-      setShowStatusModal(false);
-      setSelectedWorkOrder(null);
-      setStatusData({ status: "IN_PROGRESS", reason: "", expectedVersion: 1 });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update status");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleCompleteWorkOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWorkOrder) return;
-
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        completionNotes: completeData.completionNotes,
-        evidenceRefs: completeData.evidenceRefs
-          .split(",")
-          .map((e) => e.trim())
-          .filter(Boolean),
-      };
-
-      const response = await fetch(
-        `http://localhost/api/v1/work-orders/${selectedWorkOrder.workOrderId}/complete`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...getHeaders(),
-          },
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to complete work order");
-      }
-
-      setWorkOrders(
-        workOrders.map((wo) =>
-          wo.workOrderId === selectedWorkOrder.workOrderId
-            ? { ...wo, status: "COMPLETED" as WorkOrder["status"] }
-            : wo,
-        ),
-      );
-      setShowCompleteModal(false);
-      setSelectedWorkOrder(null);
-      setCompleteData({ completionNotes: "", evidenceRefs: "" });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to complete work order");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleSubmitWorkUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedWorkOrder) return;
-
-    setIsSubmitting(true);
-    try {
-      const payload = {
-        status: updateData.status,
-        note: updateData.note,
-        evidenceRefs: updateData.evidenceRefs
-          .split(",")
-          .map((e) => e.trim())
-          .filter(Boolean),
-      };
-
-      const response = await fetch(
-        `http://localhost/api/v1/work-orders/${selectedWorkOrder.workOrderId}/updates`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...getHeaders(),
-          },
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (!response.ok) {
-        throw new Error("Failed to submit work update");
-      }
-
-      setShowUpdateModal(false);
-      setSelectedWorkOrder(null);
-      setUpdateData({ status: "IN_PROGRESS", note: "", evidenceRefs: "" });
-      // Refresh list
-      setPage(1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to submit work update");
     } finally {
       setIsSubmitting(false);
     }
@@ -465,6 +323,10 @@ function WorkOrders() {
     switch (status) {
       case "IN_PROGRESS":
         return "info";
+      case "AWAITING_REVIEW":
+        return "brand";
+      case "PAUSED":
+        return "warning";
       case "COMPLETED":
         return "success";
       case "CANCELLED":
@@ -503,6 +365,12 @@ function WorkOrders() {
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", padding: "1.25rem" }}>
+        {notice && (
+          <Banner tone="success" onDismiss={() => setNotice(null)}>
+            {notice}
+          </Banner>
+        )}
+
         {/* Header */}
         <div
           style={{
@@ -570,31 +438,35 @@ function WorkOrders() {
             <label style={{ fontSize: "0.875rem", fontWeight: 500, marginRight: "0.5rem" }}>
               Status:
             </label>
-            {["", "OPEN", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((status) => (
-              <button
-                key={status || "all"}
-                onClick={() => {
-                  setStatusFilter(status);
-                  setPage(1);
-                }}
-                style={{
-                  padding: "0.25rem 0.5rem",
-                  margin: "0.25rem",
-                  backgroundColor:
-                    statusFilter === status ? "hsl(var(--primary))" : "hsl(var(--muted))",
-                  color:
-                    statusFilter === status
-                      ? "hsl(var(--primary-foreground))"
-                      : "hsl(var(--foreground))",
-                  border: "none",
-                  borderRadius: "0.25rem",
-                  cursor: "pointer",
-                  fontSize: "0.75rem",
-                }}
-              >
-                {status || "All"}
-              </button>
-            ))}
+            {["", "OPEN", "IN_PROGRESS", "PAUSED", "AWAITING_REVIEW", "COMPLETED", "CANCELLED"].map(
+              (status) => (
+                <button
+                  key={status || "all"}
+                  onClick={() => {
+                    setStatusFilter(status);
+                    setPage(1);
+                  }}
+                  style={{
+                    padding: "0.25rem 0.5rem",
+                    margin: "0.25rem",
+                    backgroundColor:
+                      statusFilter === status ? "hsl(var(--primary))" : "hsl(var(--muted))",
+                    color:
+                      statusFilter === status
+                        ? "hsl(var(--primary-foreground))"
+                        : "hsl(var(--foreground))",
+                    border: "none",
+                    borderRadius: "0.25rem",
+                    cursor: "pointer",
+                    fontSize: "0.75rem",
+                  }}
+                >
+                  {status === "AWAITING_REVIEW"
+                    ? "NEEDS REVIEW"
+                    : status.replace(/_/g, " ") || "All"}
+                </button>
+              ),
+            )}
           </div>
           <div>
             <label style={{ fontSize: "0.875rem", fontWeight: 500, marginRight: "0.5rem" }}>
@@ -675,7 +547,11 @@ function WorkOrders() {
                     </p>
                   </div>
                   <div style={{ display: "flex", gap: "0.5rem" }}>
-                    <Pill tone={getStatusColor(workOrder.status)}>{workOrder.status}</Pill>
+                    <Pill tone={getStatusColor(workOrder.status)}>
+                      {workOrder.status === "AWAITING_REVIEW"
+                        ? "AWAITING REVIEW"
+                        : workOrder.status.replace(/_/g, " ")}
+                    </Pill>
                     <Pill tone={getPriorityColor(workOrder.priority)}>{workOrder.priority}</Pill>
                   </div>
                 </div>
@@ -723,7 +599,7 @@ function WorkOrders() {
                       Due Date
                     </p>
                     <p style={{ fontWeight: 600, margin: 0 }}>
-                      {new Date(workOrder.dueAt).toLocaleDateString()}
+                      {workOrder.dueAt ? new Date(workOrder.dueAt).toLocaleDateString() : "—"}
                     </p>
                   </div>
                   <div>
@@ -742,115 +618,32 @@ function WorkOrders() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                  {isAdmin && (
-                    <button
-                      onClick={() => {
+                <WorkOrderLifecycleInfo workOrder={workOrder} workerName={workerName} />
+
+                {isAdmin ? (
+                  <WorkOrderActions
+                    workOrder={workOrder}
+                    onAction={(kind) => {
+                      setNotice(null);
+                      if (kind === "assign") {
                         setSelectedWorkOrder(workOrder);
                         setShowAssignModal(true);
-                      }}
-                      style={{
-                        flex: 1,
-                        minWidth: "80px",
-                        padding: "0.5rem",
-                        backgroundColor: "hsl(var(--primary))",
-                        color: "hsl(var(--primary-foreground))",
-                        border: "none",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                        fontSize: "0.875rem",
-                        fontWeight: 500,
-                      }}
-                    >
-                      Assign
-                    </button>
-                  )}
-
-                  {workOrder.status === "OPEN" && (
-                    <button
-                      onClick={() => {
-                        setSelectedWorkOrder(workOrder);
-                        setShowStatusModal(true);
-                      }}
-                      style={{
-                        flex: 1,
-                        minWidth: "80px",
-                        padding: "0.5rem",
-                        backgroundColor: "hsl(var(--info) / 0.2)",
-                        color: "hsl(var(--info))",
-                        border: "none",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                        fontSize: "0.875rem",
-                        fontWeight: 500,
-                      }}
-                    >
-                      Start
-                    </button>
-                  )}
-
-                  {workOrder.status === "IN_PROGRESS" && (
-                    <>
-                      <button
-                        onClick={() => {
-                          setSelectedWorkOrder(workOrder);
-                          setShowUpdateModal(true);
-                        }}
-                        style={{
-                          flex: 1,
-                          minWidth: "80px",
-                          padding: "0.5rem",
-                          backgroundColor: "hsl(var(--warning) / 0.2)",
-                          color: "hsl(var(--warning))",
-                          border: "none",
-                          borderRadius: "0.375rem",
-                          cursor: "pointer",
-                          fontSize: "0.875rem",
-                          fontWeight: 500,
-                        }}
-                      >
-                        Update
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedWorkOrder(workOrder);
-                          setShowCompleteModal(true);
-                        }}
-                        style={{
-                          flex: 1,
-                          minWidth: "80px",
-                          padding: "0.5rem",
-                          backgroundColor: "hsl(var(--success) / 0.2)",
-                          color: "hsl(var(--success))",
-                          border: "none",
-                          borderRadius: "0.375rem",
-                          cursor: "pointer",
-                          fontSize: "0.875rem",
-                          fontWeight: 500,
-                        }}
-                      >
-                        Complete
-                      </button>
-                    </>
-                  )}
-
-                  {isAdmin && (
-                    <button
-                      onClick={() => handleDeleteWorkOrder(workOrder.workOrderId)}
-                      style={{
-                        padding: "0.5rem 1rem",
-                        backgroundColor: "hsl(var(--danger) / 0.1)",
-                        color: "hsl(var(--danger))",
-                        border: "none",
-                        borderRadius: "0.375rem",
-                        cursor: "pointer",
-                      }}
-                      title="Delete work order"
-                    >
-                      <Trash2 style={{ width: "1rem", height: "1rem" }} />
-                    </button>
-                  )}
-                </div>
+                      } else {
+                        setDialog({ kind, workOrder });
+                      }
+                    }}
+                  />
+                ) : (
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: "0.8125rem",
+                      color: "hsl(var(--muted-foreground))",
+                    }}
+                  >
+                    Accept, start and complete your jobs from My Assignments.
+                  </p>
+                )}
               </div>
             </Panel>
           ))}
@@ -878,6 +671,53 @@ function WorkOrders() {
           </div>
         )}
       </div>
+
+      {dialog?.kind === "review" && (
+        <ReviewDialog
+          workOrder={dialog.workOrder}
+          workerName={workerName}
+          onClose={() => setDialog(null)}
+          onDone={finishDialog}
+        />
+      )}
+      {dialog?.kind === "cancelAssignment" && (
+        <CancelAssignmentDialog
+          workOrder={dialog.workOrder}
+          workerName={workerName}
+          onClose={() => setDialog(null)}
+          onDone={finishDialog}
+        />
+      )}
+      {dialog?.kind === "status" && (
+        <StatusDialog
+          workOrder={dialog.workOrder}
+          onClose={() => setDialog(null)}
+          onDone={finishDialog}
+        />
+      )}
+      {dialog?.kind === "complete" && (
+        <AdminCompleteDialog
+          workOrder={dialog.workOrder}
+          onClose={() => setDialog(null)}
+          onDone={finishDialog}
+        />
+      )}
+      {dialog?.kind === "history" && (
+        <HistoryDialog
+          workOrder={dialog.workOrder}
+          workerName={workerName}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <DeleteWorkOrderDialog
+          workOrder={dialog.workOrder}
+          onClose={() => setDialog(null)}
+          onDeleted={(summary) =>
+            finishDialog(`Work order deleted. ${deleteSummaryText(summary)}.`)
+          }
+        />
+      )}
 
       {/* Create Work Order Modal */}
       <Modal
@@ -907,8 +747,13 @@ function WorkOrders() {
             >
               <option value="">-- Select a project --</option>
               {projects.map((project) => (
-                <option key={project.projectId} value={project.projectId}>
+                <option
+                  key={project.projectId}
+                  value={project.projectId}
+                  disabled={isTaskClosed(project.status)}
+                >
                   {project.name} ({project.projectId})
+                  {isTaskClosed(project.status) ? ` — ${project.status.toLowerCase()}` : ""}
                 </option>
               ))}
             </select>
@@ -1139,349 +984,6 @@ function WorkOrders() {
             <button
               type="button"
               onClick={() => setShowAssignModal(false)}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={showDeleteModal}
-        onClose={() => {
-          setShowDeleteModal(false);
-          setSelectedWorkOrderId(null);
-        }}
-        title="Delete Work Order"
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-          <p style={{ margin: 0, color: "hsl(var(--foreground))" }}>
-            Are you sure you want to delete this work order? This action cannot be undone.
-          </p>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              onClick={confirmDeleteWorkOrder}
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--danger))",
-                color: "hsl(var(--danger-foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-                fontWeight: 500,
-              }}
-            >
-              {isSubmitting ? "Deleting..." : "Delete"}
-            </button>
-            <button
-              onClick={() => {
-                setShowDeleteModal(false);
-                setSelectedWorkOrderId(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: "pointer",
-                fontWeight: 500,
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Update Status Modal */}
-      <Modal
-        isOpen={showStatusModal}
-        onClose={() => {
-          setShowStatusModal(false);
-          setSelectedWorkOrder(null);
-        }}
-        title="Update Work Order Status"
-      >
-        <form
-          onSubmit={handleUpdateStatus}
-          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
-        >
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              New Status
-            </label>
-            <select
-              value={statusData.status}
-              onChange={(e) => setStatusData({ ...statusData, status: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            >
-              <option>OPEN</option>
-              <option>IN_PROGRESS</option>
-              <option>COMPLETED</option>
-              <option>CANCELLED</option>
-            </select>
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Reason
-            </label>
-            <textarea
-              value={statusData.reason}
-              onChange={(e) => setStatusData({ ...statusData, reason: e.target.value })}
-              placeholder="Enter reason for status change"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-                minHeight: "80px",
-              }}
-            />
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--primary))",
-                color: "hsl(var(--primary-foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? "Updating..." : "Update Status"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowStatusModal(false);
-                setSelectedWorkOrder(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Complete Work Order Modal */}
-      <Modal
-        isOpen={showCompleteModal}
-        onClose={() => {
-          setShowCompleteModal(false);
-          setSelectedWorkOrder(null);
-        }}
-        title="Complete Work Order"
-      >
-        <form
-          onSubmit={handleCompleteWorkOrder}
-          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
-        >
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Completion Notes
-            </label>
-            <textarea
-              required
-              value={completeData.completionNotes}
-              onChange={(e) =>
-                setCompleteData({ ...completeData, completionNotes: e.target.value })
-              }
-              placeholder="Describe what was completed"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-                minHeight: "100px",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Evidence References (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={completeData.evidenceRefs}
-              onChange={(e) => setCompleteData({ ...completeData, evidenceRefs: e.target.value })}
-              placeholder="e.g., file_501, file_502"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--success))",
-                color: "hsl(var(--success-foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? "Completing..." : "Complete"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowCompleteModal(false);
-                setSelectedWorkOrder(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: "pointer",
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Submit Work Update Modal */}
-      <Modal
-        isOpen={showUpdateModal}
-        onClose={() => {
-          setShowUpdateModal(false);
-          setSelectedWorkOrder(null);
-        }}
-        title="Submit Work Update"
-      >
-        <form
-          onSubmit={handleSubmitWorkUpdate}
-          style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
-        >
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Update Status
-            </label>
-            <select
-              value={updateData.status}
-              onChange={(e) => setUpdateData({ ...updateData, status: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            >
-              <option>IN_PROGRESS</option>
-              <option>COMPLETED</option>
-            </select>
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Update Note
-            </label>
-            <textarea
-              required
-              value={updateData.note}
-              onChange={(e) => setUpdateData({ ...updateData, note: e.target.value })}
-              placeholder="Describe progress or status update"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-                minHeight: "100px",
-              }}
-            />
-          </div>
-          <div>
-            <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
-              Evidence References (comma-separated)
-            </label>
-            <input
-              type="text"
-              value={updateData.evidenceRefs}
-              onChange={(e) => setUpdateData({ ...updateData, evidenceRefs: e.target.value })}
-              placeholder="e.g., file_503, file_504"
-              style={{
-                width: "100%",
-                padding: "0.5rem",
-                border: "1px solid hsl(var(--border))",
-                borderRadius: "0.375rem",
-                boxSizing: "border-box",
-              }}
-            />
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--primary))",
-                color: "hsl(var(--primary-foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
-              {isSubmitting ? "Submitting..." : "Submit Update"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowUpdateModal(false);
-                setSelectedWorkOrder(null);
-              }}
               style={{
                 flex: 1,
                 padding: "0.5rem",

@@ -5,9 +5,11 @@ interface ModalProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
+  /** Max width in px (default 500). Wider forms such as line-item editors pass more. */
+  width?: number;
 }
 
-export function Modal({ isOpen, onClose, title, children }: ModalProps) {
+export function Modal({ isOpen, onClose, title, children, width = 500 }: ModalProps) {
   if (!isOpen) return null;
 
   return (
@@ -29,6 +31,8 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
       {/* Modal */}
       <div
+        role="dialog"
+        aria-modal="true"
         style={{
           position: "fixed",
           top: "50%",
@@ -39,7 +43,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
           border: "1px solid hsl(var(--border))",
           boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)",
           zIndex: 50,
-          maxWidth: "500px",
+          maxWidth: `${width}px`,
           width: "90%",
           maxHeight: "80vh",
           display: "flex",
@@ -59,6 +63,8 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         >
           <h2 style={{ fontSize: "1.125rem", fontWeight: 600, margin: 0 }}>{title}</h2>
           <button
+            type="button"
+            aria-label="Close"
             onClick={onClose}
             style={{
               background: "none",

@@ -1,13 +1,16 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { authFetch } from "@/lib/auth";
+import { requireRole } from "@/lib/authGuards";
 
-export const Route = createFileRoute("/organizations")({
+export const Route = createFileRoute("/_authed/organizations")({
+  // GET /organisations/:id/members needs members:list, which only organisation admins have.
+  beforeLoad: requireRole("ADMIN"),
   head: () => ({
     meta: [
       { title: "Organization — TradeOps" },
@@ -34,9 +37,7 @@ interface ListResponse {
 }
 
 function Organizations() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet, getHeaders } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, getHeaders, authInfo } = useApiHeaders();
 
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +80,7 @@ function Organizations() {
         url.searchParams.append("pageSize", pageSize.toString());
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
-        const response = await fetch(url.toString(), {
+        const response = await authFetch(url.toString(), {
           headers: {
             ...getHeadersForGet(),
           },
@@ -108,7 +109,7 @@ function Organizations() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `http://localhost/api/v1/organisations/${authInfo.organisationId}/members`,
         {
           method: "POST",
@@ -142,7 +143,7 @@ function Organizations() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `http://localhost/api/v1/organisations/${authInfo.organisationId}/members/${selectedMember.memberId}`,
         {
           method: "PATCH",
@@ -189,7 +190,7 @@ function Organizations() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `http://localhost/api/v1/organisations/${authInfo.organisationId}/members/${selectedMemberId}`,
         {
           method: "DELETE",

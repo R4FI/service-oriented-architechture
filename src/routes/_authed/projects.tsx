@@ -1,13 +1,27 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Loader, AlertCircle, Trash2 } from "lucide-react";
+import { Plus, Loader, AlertCircle, Trash2, Edit2 } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Pill, Stat } from "@/components/app/ui";
 import { Modal } from "@/components/app/Modal";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { authFetch } from "@/lib/auth";
+import { Banner, Button, Field, Input, TextArea } from "@/components/app/kit";
+import { useAction } from "@/components/app/kitHooks";
+import {
+  PROJECT_ACTIONS,
+  blockedReason,
+  canApply,
+  deleteProject,
+  updateProject,
+  type ProjectAction,
+  type ProjectStatus,
+  type UpdatedProject,
+} from "@/lib/projects";
+import { DeleteDialog } from "@/components/app/workOrderActions";
+import { deleteSummaryText } from "@/lib/workOrders";
 
-export const Route = createFileRoute("/projects")({
+export const Route = createFileRoute("/_authed/projects")({
   head: () => ({
     meta: [
       { title: "Projects — TradeOps" },
@@ -24,7 +38,7 @@ interface Project {
   description: string;
   startDate: string;
   targetDate: string;
-  status: "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD" | "CANCELLED";
+  status: ProjectStatus;
 }
 
 interface ListResponse {
@@ -36,9 +50,7 @@ interface ListResponse {
 }
 
 function Projects() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet, getHeaders } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, getHeaders, authInfo } = useApiHeaders();
   const isAdmin = authInfo?.userRole === "ADMIN";
 
   const [projects, setProjects] = useState<Project[]>([]);
@@ -50,8 +62,19 @@ function Projects() {
   const [statusFilter, setStatusFilter] = useState<string>("");
 
   const [showModal, setShowModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Project | null>(null);
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [statusChange, setStatusChange] = useState<{
+    project: Project;
+    action: ProjectAction;
+  } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /** Merge the PATCH response into the list (it has every field the cards show). */
+  const applyUpdate = (updated: UpdatedProject) =>
+    setProjects((ps) =>
+      ps.map((p) => (p.projectId === updated.projectId ? { ...p, ...updated } : p)),
+    );
 
   const [formData, setFormData] = useState({
     siteId: "",
@@ -61,6 +84,28 @@ function Projects() {
     targetDate: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // There is no /sites endpoint, so known sites come from the sites existing projects use.
+  const [knownSites, setKnownSites] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!authInfo || !showModal) return;
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await authFetch("http://localhost/api/v1/projects?page=1&pageSize=100", {
+          headers: getHeadersForGet(),
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data: ListResponse = await response.json();
+        const sites = [...new Set(data.items.map((p) => p.siteId).filter(Boolean))].sort();
+        setKnownSites(sites);
+      } catch {
+        // Suggestions are optional; the field still accepts a typed site id.
+      }
+    })();
+    return () => controller.abort();
+  }, [authInfo, showModal]);
 
   // Fetch projects
   useEffect(() => {
@@ -73,7 +118,7 @@ function Projects() {
         url.searchParams.append("pageSize", pageSize.toString());
         if (statusFilter) url.searchParams.append("status", statusFilter);
 
-        const response = await fetch(url.toString(), {
+        const response = await authFetch(url.toString(), {
           headers: getHeadersForGet(),
         });
 
@@ -99,7 +144,7 @@ function Projects() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("http://localhost/api/v1/projects", {
+      const response = await authFetch("http://localhost/api/v1/projects", {
         method: "POST",
         headers: getHeaders(),
         body: JSON.stringify(formData),
@@ -126,42 +171,13 @@ function Projects() {
     }
   };
 
-  const handleDeleteProject = async (projectId: string) => {
-    setSelectedProjectId(projectId);
-    setShowDeleteModal(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!selectedProjectId) return;
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`http://localhost/api/v1/projects/${selectedProjectId}`, {
-        method: "DELETE",
-        headers: getHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete project");
-      }
-
-      setProjects(projects.filter((p) => p.projectId !== selectedProjectId));
-      setShowDeleteModal(false);
-      setSelectedProjectId(null);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete project");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const getStatusColor = (status: Project["status"]) => {
     switch (status) {
       case "IN_PROGRESS":
         return "info";
       case "COMPLETED":
         return "success";
+      case "PAUSED":
       case "ON_HOLD":
         return "warning";
       case "CANCELLED":
@@ -258,14 +274,19 @@ function Projects() {
               />
             </div>
             <div style={{ padding: "1rem" }}>
-              <Stat label="On Hold" value={projects.filter((p) => p.status === "ON_HOLD").length} />
+              <Stat
+                label="Paused"
+                value={
+                  projects.filter((p) => p.status === "PAUSED" || p.status === "ON_HOLD").length
+                }
+              />
             </div>
           </div>
         </Panel>
 
         {/* Filter */}
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          {["", "PLANNED", "IN_PROGRESS", "COMPLETED", "ON_HOLD", "CANCELLED"].map((status) => (
+          {["", "PLANNED", "IN_PROGRESS", "PAUSED", "COMPLETED", "CANCELLED"].map((status) => (
             <button
               key={status || "all"}
               onClick={() => {
@@ -286,10 +307,16 @@ function Projects() {
                 fontSize: "0.875rem",
               }}
             >
-              {status || "All"}
+              {status ? status.replace(/_/g, " ") : "All"}
             </button>
           ))}
         </div>
+
+        {notice && (
+          <Banner tone="success" onDismiss={() => setNotice(null)}>
+            {notice}
+          </Banner>
+        )}
 
         {/* Loading */}
         {loading && (
@@ -343,7 +370,29 @@ function Projects() {
                     </Pill>
                     {isAdmin && (
                       <button
-                        onClick={() => handleDeleteProject(project.projectId)}
+                        onClick={() => setEditing(project)}
+                        aria-label={`Edit ${project.name}`}
+                        title="Edit project"
+                        style={{
+                          padding: "0.375rem",
+                          backgroundColor: "hsl(var(--muted))",
+                          color: "hsl(var(--foreground))",
+                          border: "1px solid hsl(var(--border))",
+                          borderRadius: "0.375rem",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          width: "2rem",
+                          height: "2rem",
+                        }}
+                      >
+                        <Edit2 style={{ width: "1rem", height: "1rem" }} />
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        onClick={() => setDeleting(project)}
                         style={{
                           padding: "0.375rem",
                           backgroundColor: "hsl(var(--danger) / 0.1)",
@@ -430,6 +479,34 @@ function Projects() {
                     </p>
                   </div>
                 </div>
+
+                {isAdmin && (
+                  <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                    {PROJECT_ACTIONS.map((action) => {
+                      const allowed = canApply(action, project.status);
+                      return (
+                        <Button
+                          key={action.key}
+                          size="sm"
+                          variant={
+                            !allowed
+                              ? "secondary"
+                              : action.key === "complete"
+                                ? "success"
+                                : action.key === "cancel"
+                                  ? "danger"
+                                  : "primary"
+                          }
+                          disabled={!allowed}
+                          title={blockedReason(action, project.status)}
+                          onClick={() => setStatusChange({ project, action })}
+                        >
+                          {action.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </Panel>
           ))}
@@ -461,58 +538,46 @@ function Projects() {
         )}
       </div>
 
-      {/* Delete Confirmation Modal */}
-      <Modal
-        isOpen={showDeleteModal}
-        onClose={() => {
-          setShowDeleteModal(false);
-          setSelectedProjectId(null);
-        }}
-        title="Delete Project"
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
-          <p style={{ margin: 0, color: "hsl(var(--foreground))" }}>
-            Are you sure you want to delete this project? This action cannot be undone.
-          </p>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button
-              onClick={confirmDelete}
-              disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--danger))",
-                color: "hsl(var(--danger-foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: isSubmitting ? "not-allowed" : "pointer",
-                opacity: isSubmitting ? 0.6 : 1,
-                fontWeight: 500,
-              }}
-            >
-              {isSubmitting ? "Deleting..." : "Delete"}
-            </button>
-            <button
-              onClick={() => {
-                setShowDeleteModal(false);
-                setSelectedProjectId(null);
-              }}
-              style={{
-                flex: 1,
-                padding: "0.5rem",
-                backgroundColor: "hsl(var(--muted))",
-                color: "hsl(var(--foreground))",
-                border: "none",
-                borderRadius: "0.375rem",
-                cursor: "pointer",
-                fontWeight: 500,
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </Modal>
+      {deleting && (
+        <DeleteDialog
+          title="Delete project"
+          description={`Delete “${deleting.name}”? Its work orders are deleted too, and their open assignments are cancelled first. This can't be undone.`}
+          remove={() => deleteProject(deleting.projectId)}
+          onClose={() => setDeleting(null)}
+          onDeleted={(summary) => {
+            setProjects((ps) => ps.filter((p) => p.projectId !== deleting.projectId));
+            setDeleting(null);
+            setNotice(`Project deleted. ${deleteSummaryText(summary)}.`);
+          }}
+        />
+      )}
+
+      {editing && (
+        <EditProjectModal
+          project={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            applyUpdate(updated);
+            setEditing(null);
+            setNotice(`Saved changes to “${updated.name}”.`);
+          }}
+        />
+      )}
+
+      {statusChange && (
+        <StatusChangeModal
+          project={statusChange.project}
+          action={statusChange.action}
+          onClose={() => setStatusChange(null)}
+          onDone={(updated) => {
+            applyUpdate(updated);
+            setStatusChange(null);
+            setNotice(
+              `“${updated.name}” is now ${updated.status.replace(/_/g, " ").toLowerCase()}.`,
+            );
+          }}
+        />
+      )}
 
       {/* Create Project Modal */}
       <Modal isOpen={showModal} onClose={() => setShowModal(false)} title="Create New Project">
@@ -527,6 +592,10 @@ function Projects() {
             <input
               type="text"
               required
+              list="known-sites"
+              placeholder={
+                knownSites.length ? "Pick an existing site or type a new one" : "e.g. site_3001"
+              }
               value={formData.siteId}
               onChange={(e) => setFormData({ ...formData, siteId: e.target.value })}
               style={{
@@ -537,6 +606,11 @@ function Projects() {
                 boxSizing: "border-box",
               }}
             />
+            <datalist id="known-sites">
+              {knownSites.map((site) => (
+                <option key={site} value={site} />
+              ))}
+            </datalist>
           </div>
           <div>
             <label style={{ display: "block", fontWeight: 500, marginBottom: "0.25rem" }}>
@@ -645,5 +719,165 @@ function Projects() {
         </form>
       </Modal>
     </>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------ */
+
+const dateOnly = (value: string) => (value ? value.slice(0, 10) : "");
+
+function EditProjectModal({
+  project,
+  onClose,
+  onSaved,
+}: {
+  project: Project;
+  onClose: () => void;
+  onSaved: (updated: UpdatedProject) => void;
+}) {
+  const [name, setName] = useState(project.name);
+  const [description, setDescription] = useState(project.description ?? "");
+  const [targetDate, setTargetDate] = useState(dateOnly(project.targetDate));
+  const [formError, setFormError] = useState<string | null>(null);
+  const action = useAction(updateProject);
+  const startDate = dateOnly(project.startDate);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!name.trim()) return setFormError("Name is required.");
+    if (!targetDate) return setFormError("Target date is required.");
+    if (startDate && targetDate < startDate) {
+      return setFormError("Target date can't be before the start date.");
+    }
+    // Only send what changed; the backend skips empty values anyway.
+    const update: Record<string, string> = {};
+    if (name.trim() !== project.name) update["name"] = name.trim();
+    if (description.trim() && description.trim() !== (project.description ?? "")) {
+      update["description"] = description.trim();
+    }
+    if (targetDate !== dateOnly(project.targetDate)) update["targetDate"] = targetDate;
+    if (Object.keys(update).length === 0) return onClose();
+    const updated = await action.run(project.projectId, update);
+    if (updated) onSaved(updated);
+  };
+
+  const clearingDescription = !description.trim() && Boolean(project.description);
+
+  return (
+    <Modal isOpen onClose={onClose} title={`Edit ${project.name}`}>
+      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <Field label="Project name" htmlFor="edit-name" required>
+          <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field
+          label="Description"
+          htmlFor="edit-description"
+          hint={
+            clearingDescription
+              ? "The server can't clear a description, so the current one will be kept."
+              : undefined
+          }
+        >
+          <TextArea
+            id="edit-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Target date"
+          htmlFor="edit-target"
+          required
+          hint={`Starts ${startDate || "—"}. Start date and site can't be changed.`}
+        >
+          <Input
+            id="edit-target"
+            type="date"
+            min={startDate || undefined}
+            value={targetDate}
+            onChange={(e) => setTargetDate(e.target.value)}
+            required
+          />
+        </Field>
+        {(formError ?? action.error) && <Banner>{formError ?? action.error}</Banner>}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary" busy={action.busy}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const ACTION_COPY: Record<ProjectAction["key"], { title: string; body: string; confirm: string }> =
+  {
+    start: {
+      title: "Start project",
+      body: "Mark this project as in progress.",
+      confirm: "Start project",
+    },
+    resume: {
+      title: "Resume project",
+      body: "Move this project back to in progress.",
+      confirm: "Resume project",
+    },
+    pause: {
+      title: "Pause project",
+      body: "Put this project on hold. You can resume it later.",
+      confirm: "Pause project",
+    },
+    complete: {
+      title: "Complete project",
+      body: "Completed projects are closed: their status can't change again and new work orders can't be added to them. Open work orders and assignments are not closed automatically.",
+      confirm: "Complete project",
+    },
+    cancel: {
+      title: "Cancel project",
+      body: "Cancelled projects are closed: their status can't change again and new work orders can't be added to them. Open work orders and assignments are not cancelled automatically.",
+      confirm: "Cancel project",
+    },
+  };
+
+function StatusChangeModal({
+  project,
+  action,
+  onClose,
+  onDone,
+}: {
+  project: Project;
+  action: ProjectAction;
+  onClose: () => void;
+  onDone: (updated: UpdatedProject) => void;
+}) {
+  const copy = ACTION_COPY[action.key];
+  const run = useAction(() => updateProject(project.projectId, { status: action.to }));
+  const danger = action.key === "cancel";
+  return (
+    <Modal isOpen onClose={onClose} title={copy.title}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <p style={{ margin: 0, fontSize: "0.875rem", lineHeight: 1.5 }}>
+          <strong>{project.name}</strong>: {copy.body}
+        </p>
+        {run.error && <Banner>{run.error}</Banner>}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem" }}>
+          <Button onClick={onClose}>Go back</Button>
+          <Button
+            variant={danger ? "danger" : action.key === "complete" ? "success" : "primary"}
+            busy={run.busy}
+            onClick={async () => {
+              // Re-check in case the card was stale.
+              if (!canApply(action, project.status)) return onClose();
+              const updated = await run.run();
+              if (updated) onDone(updated);
+            }}
+          >
+            {copy.confirm}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }

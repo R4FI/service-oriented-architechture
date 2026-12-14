@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader, AlertCircle } from "lucide-react";
 import { PageHeader } from "@/components/app/AppShell";
 import { Panel, Stat, Pill } from "@/components/app/ui";
-import { useSecureStorage } from "@/hooks/useSecureStorage";
 import { useApiHeaders } from "@/hooks/useApiHeaders";
+import { authFetch } from "@/lib/auth";
+import { requireRole } from "@/lib/authGuards";
 import {
   BarChart,
   Bar,
@@ -21,7 +22,9 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_authed/")({
+  // The dashboard APIs are ADMIN-only; workers are sent to My Assignments.
+  beforeLoad: requireRole("ADMIN"),
   head: () => ({
     meta: [
       { title: "Dashboard — TradeOps" },
@@ -34,9 +37,7 @@ export const Route = createFileRoute("/")({
 const API_BASE = "http://localhost/api/v1/dashboard";
 
 function Dashboard() {
-  const { getAuthInfo } = useSecureStorage();
-  const { getHeadersForGet } = useApiHeaders();
-  const authInfo = useMemo(() => getAuthInfo(), []);
+  const { getHeadersForGet, authInfo } = useApiHeaders();
 
   const [metrics, setMetrics] = useState<any>(null);
   const [summary, setSummary] = useState<any>(null);
@@ -65,13 +66,13 @@ function Dashboard() {
           tasksRes,
           workersRes,
         ] = await Promise.all([
-          fetch(`${API_BASE}/metrics`, { headers }),
-          fetch(`${API_BASE}/summary`, { headers }),
-          fetch(`${API_BASE}/project-stats`, { headers }),
-          fetch(`${API_BASE}/work-order-stats`, { headers }),
-          fetch(`${API_BASE}/revenue-overview`, { headers }),
-          fetch(`${API_BASE}/current-tasks`, { headers }),
-          fetch(`${API_BASE}/worker-performance`, { headers }),
+          authFetch(`${API_BASE}/metrics`, { headers }),
+          authFetch(`${API_BASE}/summary`, { headers }),
+          authFetch(`${API_BASE}/project-stats`, { headers }),
+          authFetch(`${API_BASE}/work-order-stats`, { headers }),
+          authFetch(`${API_BASE}/revenue-overview`, { headers }),
+          authFetch(`${API_BASE}/current-tasks`, { headers }),
+          authFetch(`${API_BASE}/worker-performance`, { headers }),
         ]);
 
         if (

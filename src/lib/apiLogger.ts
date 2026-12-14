@@ -18,12 +18,12 @@ export function downloadApiLogs(filename: string = "apilog.md"): void {
   const logContent = generateApiErrorLog();
   const blob = new Blob([logContent], { type: "text/markdown" });
   const url = URL.createObjectURL(blob);
-  
+
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
-  
+
   URL.revokeObjectURL(url);
 }
 
